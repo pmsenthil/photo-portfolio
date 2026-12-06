@@ -7,6 +7,6 @@ export const site = {
   albums: [
     { slug: 'landscapes', title: 'Landscapes', description: 'Mountains, coasts and open skies.' },
     { slug: 'portraits', title: 'Portraits', description: 'People, up close.' },
-    { slug: 'street', title: 'Street', description: 'Everyday moments in the city.' },
+    { slug: 'street', title: 'Birds', description: 'Birds in their natural habitat.' },
   ],
 };
