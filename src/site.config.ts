@@ -5,8 +5,9 @@ export const site = {
   author: 'PMSenthilkumar',
   email: 'pmsenthil@gmail.com', // shown on the About page; remove if you prefer
   albums: [
-    { slug: 'landscapes', title: 'Landscapes', description: 'Mountains, coasts and open skies.' },
-    { slug: 'portraits', title: 'Portraits', description: 'People, up close.' },
-    { slug: 'street', title: 'Birds', description: 'Birds in their natural habitat.' },
+    { slug: 'Landscapes', title: 'Landscapes', description: 'Mountains, coasts and open skies.' },
+    { slug: 'Portraits', title: 'Portraits', description: 'People, up close.' },
+    { slug: 'Street', title: 'Street', description: 'Birds in their natural habitat.' },
+    { slug: 'Birds', title: 'Birds', description: 'Birds in their natural habitat.' },
   ],
 };
