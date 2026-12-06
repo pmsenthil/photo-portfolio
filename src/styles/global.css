@@ -1,0 +1,54 @@
+:root {
+  --bg: #0f0f10;
+  --fg: #ececec;
+  --muted: #9a9a9a;
+  --accent: #e8c47a;
+  --max: 1280px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+}
+
+a { color: inherit; text-decoration: none; }
+a:hover, a:focus-visible { color: var(--accent); }
+img { display: block; width: 100%; height: auto; }
+
+main, .site-header, footer { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
+
+.site-header {
+  display: flex; flex-wrap: wrap; gap: 1rem;
+  justify-content: space-between; align-items: center;
+  padding-block: 1.5rem;
+}
+.brand { font-weight: 600; letter-spacing: 0.04em; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.95rem; }
+.site-header nav a { color: var(--muted); }
+.site-header nav a[aria-current="page"] { color: var(--fg); }
+
+.hero, .album-head { padding: 3rem 0 2rem; }
+h1 { font-weight: 500; font-size: clamp(2rem, 5vw, 3.25rem); margin: 0 0 0.5rem; }
+.hero p, .album-head p { color: var(--muted); margin: 0; }
+
+.albums, .gallery { list-style: none; padding: 0; margin: 0 0 4rem; display: grid; gap: 1.25rem; }
+.albums { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.albums img, .placeholder { aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
+.placeholder { display: grid; place-items: center; background: #1b1b1d; color: var(--muted); }
+.albums h2 { font-size: 1.15rem; font-weight: 500; margin: 0.75rem 0 0.15rem; }
+.albums p { color: var(--muted); margin: 0; font-size: 0.95rem; }
+
+.gallery { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.gallery img { aspect-ratio: 1; object-fit: cover; border-radius: 3px; transition: opacity 0.2s; }
+.gallery a:hover img { opacity: 0.85; }
+.empty { color: var(--muted); }
+
+.about { max-width: 65ch; padding: 3rem 0 4rem; }
+
+footer { padding-block: 2rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid #222; }

@@ -1,0 +1,30 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+import { photosIn } from '../lib/photos';
+
+const albums = site.albums.map((a) => ({ ...a, cover: photosIn(a.slug)[0] }));
+---
+<BaseLayout>
+  <section class="hero">
+    <h1>{site.name}</h1>
+    <p>{site.tagline}</p>
+  </section>
+
+  <ul class="albums">
+    {albums.map((a) => (
+      <li>
+        <a href={`/gallery/${a.slug}/`}>
+          {a.cover ? (
+            <Image src={a.cover.src} alt={a.cover.alt} widths={[600, 900]} sizes="(max-width: 700px) 100vw, 33vw" format="webp" />
+          ) : (
+            <div class="placeholder">No photos yet</div>
+          )}
+          <h2>{a.title}</h2>
+          <p>{a.description}</p>
+        </a>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>

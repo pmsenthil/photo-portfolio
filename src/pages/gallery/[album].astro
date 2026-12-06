@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Gallery from '../../components/Gallery.astro';
+import { site } from '../../site.config';
+import { photosIn } from '../../lib/photos';
+
+export function getStaticPaths() {
+  return site.albums.map((a) => ({ params: { album: a.slug }, props: { album: a } }));
+}
+
+const { album } = Astro.props;
+const photos = photosIn(album.slug);
+---
+<BaseLayout title={album.title} description={album.description}>
+  <section class="album-head">
+    <h1>{album.title}</h1>
+    <p>{album.description}</p>
+  </section>
+  <Gallery photos={photos} />
+</BaseLayout>

@@ -1,0 +1,37 @@
+---
+import { Image, getImage } from 'astro:assets';
+import type { Photo } from '../lib/photos';
+
+interface Props {
+  photos: Photo[];
+}
+const { photos } = Astro.props;
+
+// A larger version (max 2048px) opens when a thumbnail is clicked; originals are never published
+const items = await Promise.all(
+  photos.map(async (p) => ({
+    ...p,
+    large: await getImage({ src: p.src, width: Math.min(2048, p.src.width), format: 'webp' }),
+  })),
+);
+---
+{items.length === 0 ? (
+  <p class="empty">No photos yet. Add .jpg files to this album's folder in <code>src/assets/photos/</code>.</p>
+) : (
+  <ul class="gallery">
+    {items.map((p, i) => (
+      <li>
+        <a href={p.large.src} target="_blank" rel="noopener">
+          <Image
+            src={p.src}
+            alt={p.alt}
+            widths={[400, 800, 1200]}
+            sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"
+            format="webp"
+            loading={i < 3 ? 'eager' : 'lazy'}
+          />
+        </a>
+      </li>
+    ))}
+  </ul>
+)}

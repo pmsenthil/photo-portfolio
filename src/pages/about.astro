@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+---
+<BaseLayout title="About">
+  <section class="about">
+    <h1>About</h1>
+    <p>
+      Hi, I'm {site.author}. Write a few sentences here about what you photograph,
+      the gear you use, and what you're looking for (prints, commissions, collaborations).
+    </p>
+    {site.email && (
+      <p>Contact: <a href={`mailto:${site.email}`}>{site.email}</a></p>
+    )}
+  </section>
+</BaseLayout>

@@ -1,0 +1,17 @@
+# dependencies and build output
+node_modules/
+dist/
+.astro/
+
+# secrets - never commit these
+.env
+.env.*
+
+# full-resolution originals stay on your computer only
+originals/
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

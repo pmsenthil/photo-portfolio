@@ -1,0 +1,15 @@
+---
+import { site } from '../site.config';
+const path = Astro.url.pathname;
+---
+<header class="site-header">
+  <a class="brand" href="/">{site.name}</a>
+  <nav aria-label="Main">
+    {site.albums.map((a) => (
+      <a href={`/gallery/${a.slug}/`} aria-current={path.startsWith(`/gallery/${a.slug}`) ? 'page' : undefined}>
+        {a.title}
+      </a>
+    ))}
+    <a href="/about/" aria-current={path.startsWith('/about') ? 'page' : undefined}>About</a>
+  </nav>
+</header>
