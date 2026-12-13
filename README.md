@@ -48,4 +48,6 @@ The curved carousel uses WebGL 2 with a CSS fallback on phones, data saver or re
 
 ## Hosting
 
-Keep the existing Cloudflare Pages build command `npm run build` and output directory `dist`. Only serve that directory. The editor is local to 127.0.0.1 and excluded from the static build. The Cloudflare security headers, crawler preferences and Dependabot configuration are retained. Keep production on the existing branch until the owner approves the preview.
+Cloudflare Workers Builds watches this repository. Pushing to `main` starts a production deployment. Review changes on a separate branch first.
+
+The `photo-portfolio` Worker uses `wrangler.jsonc` to run `npm run build` and serve only the static files in `dist/`. Astro supplies the custom 404 page. Studio runs locally on 127.0.0.1 and stays out of the public build. The security headers and crawler preferences are in `public/`.
