@@ -1,0 +1,292 @@
+import { DurableObject } from 'cloudflare:workers'
+import { renderPage } from '../.online/server/entry.mjs'
+import catalog from '../src/lib/catalog.json'
+import editor from '../.online/editor.json'
+import { Access, prod, isLocal } from './access.mjs'
+import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
+
+const safe = {
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+}
+const privateHeaders = {
+  ...safe,
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+}
+const json = (body, status = 200, headers = {}) =>
+  Response.json(body, { status, headers: { ...privateHeaders, ...headers } })
+const missing = () => new Response('Page not found.', { status: 404, headers: privateHeaders })
+const api = '/studio/api/',
+  preview = '/studio/preview/'
+const routePattern = /^\/(?:about\/|contact\/|places\/|gallery\/(?:[a-z0-9-]+\/)?)?$/
+const isPage = (path) => routePattern.test(path)
+const pages = (library) => [
+  '/',
+  '/gallery/',
+  '/about/',
+  '/places/',
+  '/contact/',
+  ...library.albums.map((a) => a.url),
+]
+const getSeed = () => ({ version: 'initial', library: catalog })
+const mime = { 'index.html': 'text/html', 'editor.js': 'text/javascript', 'editor.css': 'text/css' }
+const linkPreview = {
+  element(el) {
+    const href = el.getAttribute('href')
+    if (href && isPage(href.split('#')[0])) el.setAttribute('href', preview + href.slice(1))
+  },
+}
+
+function checkSize(request, limit) {
+  const size = Number(request.headers.get('content-length'))
+  if (!size || size < 1 || size > limit) reject('Check the file size and try again.', 413)
+}
+async function body(request, limit = 32000) {
+  checkSize(request, limit)
+  if (!request.headers.get('content-type')?.startsWith('application/json'))
+    reject('Send the edit from Studio.')
+  const data = await request.json().catch(() => null)
+  if (!data || typeof data !== 'object') reject('Check your changes and try again.')
+  return data
+}
+
+export class Portfolio extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env)
+    this.sql = ctx.storage.sql
+    this.access = new Access(this.sql, env)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
+    this.sql.exec(
+      'CREATE TABLE IF NOT EXISTS photos (id TEXT, width INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(id,width))',
+    )
+    this.rendered = new Map()
+  }
+  read(name) {
+    const row = this.sql.exec('SELECT content FROM snapshots WHERE name=?', name).toArray()[0]
+    return row ? JSON.parse(row.content) : null
+  }
+  write(name, value) {
+    const json = JSON.stringify(value)
+    if (new TextEncoder().encode(json).length > 6500000)
+      reject('This collection has reached the Studio storage limit. No changes made.')
+    this.sql.exec('INSERT OR REPLACE INTO snapshots (name,content) VALUES (?,?)', name, json)
+  }
+  current() {
+    return this.read('draft') || this.read('live') || structuredClone(getSeed())
+  }
+  state(active) {
+    const draft = this.read('draft')
+    const current = draft || this.read('live') || getSeed()
+    return {
+      ...current,
+      active,
+      draft: !!draft,
+      canRestore: !!this.sql.exec("SELECT 1 FROM snapshots WHERE name='previous'").toArray().length,
+    }
+  }
+  version(id) {
+    const current = this.current()
+    if (id !== current.version)
+      reject('Changes were saved in another tab. Reload Studio before continuing.', 409)
+    return current
+  }
+  async manage(request, url) {
+    const action = url.pathname.slice(api.length)
+    if (request.method === 'POST') {
+      if (request.headers.get('Origin') !== url.origin || request.headers.get('X-Studio') !== '1')
+        reject('Open Studio from the portfolio website.', 403)
+    } else if (request.method !== 'GET' || action !== 'library') return missing()
+    if (action === 'login') {
+      const sessionCookie = await this.access.login(request, url, await body(request, 1024))
+      return json(this.state(), 200, { 'Set-Cookie': sessionCookie })
+    }
+    const session = await this.access.session(request, url)
+    if (action === 'logout')
+      return json({ signedIn: false }, 200, { 'Set-Cookie': this.access.logout(url, session) })
+    if (!session) reject('Sign in to edit the portfolio.', 401)
+    if (action === 'library') return json(this.state())
+    let data, upload
+    if (action === 'upload') {
+      checkSize(request, 13000000)
+      const form = await request.formData()
+      try {
+        data = JSON.parse(String(form.get('fields')))
+      } catch {
+        reject('Check the photograph and try again.')
+      }
+      if (data?.action !== 'upload') reject('Invalid upload.')
+      upload = await parseUpload(form)
+    } else data = await body(request)
+    const snapshot = this.version(data.version)
+    if (action === 'save' || action === 'upload') {
+      const active = applyChange(snapshot.library, data, upload?.photo)
+      snapshot.version = crypto.randomUUID()
+      this.ctx.storage.transactionSync(() => {
+        if (upload)
+          for (const file of upload.filesBySize)
+            this.sql.exec(
+              'INSERT INTO photos(id,width,bytes) VALUES (?,?,?)',
+              upload.photo.id,
+              file.width,
+              file.bytes,
+            )
+        this.write('draft', snapshot)
+      })
+      return json(this.state(active))
+    }
+    if (action === 'discard') {
+      const live = this.read('live') || getSeed()
+      const used = new Set(
+        [live, this.read('previous')].flatMap(
+          (s) => s?.library.albums.flatMap((a) => a.photos.map((p) => p.id)) || [],
+        ),
+      )
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM snapshots WHERE name='draft'")
+        for (const album of snapshot.library.albums)
+          for (const p of album.photos)
+            if (!used.has(p.id)) this.sql.exec('DELETE FROM photos WHERE id=?', p.id)
+      })
+      return json(this.state())
+    }
+    if (action === 'restore') {
+      const previous = this.read('previous')
+      if (!previous || this.read('draft'))
+        reject('Finish your current edits before restoring an earlier version.')
+      this.write('draft', { ...previous, version: crypto.randomUUID() })
+      return json(this.state())
+    }
+    if (action === 'publish') {
+      if (!this.read('draft')) reject('There is no draft to publish.')
+      const visible = validatePublication(snapshot.library)
+      // Check every affected URL before atomically making this version public.
+      for (const path of pages(visible)) {
+        const html = await renderPage(path, visible)
+        if (!html.includes('<main') || !html.includes('</html>'))
+          reject('Preview could not be completed. Your site is unchanged.')
+      }
+      this.version(snapshot.version)
+      if (!(await this.access.session(request, url))) reject('Sign in again to publish.', 401)
+      this.ctx.storage.transactionSync(() => {
+        this.version(snapshot.version)
+        this.write('previous', this.read('live') || getSeed())
+        this.write('live', {
+          ...snapshot,
+          version: crypto.randomUUID(),
+          publishedAt: new Date().toISOString(),
+        })
+        this.sql.exec("DELETE FROM snapshots WHERE name='draft'")
+      })
+      this.rendered.clear()
+      return json(this.state())
+    }
+    return missing()
+  }
+  async media(request, url) {
+    const match = /^\/media\/([0-9a-f-]{36})\/(\d{1,4})\.jpg$/.exec(url.pathname)
+    if (!match) return missing()
+    const [, id, width] = match
+    const live = this.read('live')
+    const visible = live?.library.albums.some(
+      (a) => !a.hidden && a.photos.some((p) => p.id === id && !p.hidden),
+    )
+    if (!visible && !(await this.access.session(request, url))) return missing()
+    const row = this.sql
+      .exec('SELECT bytes FROM photos WHERE id=? AND width=?', id, Number(width))
+      .toArray()[0]
+    if (!row) return missing()
+    const headers = { ...(visible ? safe : privateHeaders), 'Content-Type': 'image/jpeg' }
+    if (visible) {
+      headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
+      headers.ETag = '"' + id + '-' + width + '"'
+      if (request.headers.get('If-None-Match') === headers.ETag)
+        return new Response(null, { status: 304, headers })
+    }
+    return new Response(request.method === 'HEAD' ? null : row.bytes, { headers })
+  }
+  async page(request, url, draft) {
+    if (draft && !(await this.access.session(request, url)))
+      return Response.redirect(url.origin + '/studio/', 303)
+    const path = draft ? url.pathname.slice(preview.length - 1) : url.pathname
+    if (!isPage(path)) return missing()
+    const snapshot = draft ? this.current() : this.read('live')
+    // Until the first publication the original static build remains authoritative.
+    if (!snapshot) return new Response(null, { status: 204 })
+    const library = visibleLibrary(snapshot.library)
+    if (!pages(library).includes(path)) return missing()
+    const key = snapshot.version + ':' + path
+    const html = this.rendered.get(key) || (await renderPage(path, library))
+    if (!draft && html.length < 2000000) {
+      if (this.rendered.size >= 16) this.rendered.delete(this.rendered.keys().next().value)
+      this.rendered.set(key, html)
+    }
+    const headers = {
+      ...(draft ? privateHeaders : { ...safe, 'Cache-Control': 'public, max-age=0, must-revalidate' }),
+      'Content-Type': 'text/html; charset=utf-8',
+    }
+    const response = new Response(request.method === 'HEAD' ? null : html, { headers })
+    if (!draft || request.method === 'HEAD') return response
+    return new HTMLRewriter().on('a[href]', linkPreview).transform(response)
+  }
+  async fetch(request) {
+    const url = new URL(request.url)
+    try {
+      if (url.pathname.startsWith(api)) return await this.manage(request, url)
+      if (url.pathname.startsWith('/media/')) return await this.media(request, url)
+      return await this.page(request, url, url.pathname.startsWith(preview))
+    } catch (error) {
+      if (error?.reportable) return json({ error: error.message }, error.status)
+      console.error('Studio request failed', error.name)
+      return json({ error: 'Could not complete the update. Reload Studio and check your draft.' }, 500)
+    }
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url),
+      path = url.pathname
+    const studio = path === '/studio' || path.startsWith('/studio/')
+    const read = ['GET', 'HEAD'].includes(request.method)
+    const media = path.startsWith('/media/')
+    if (!read && !path.startsWith(api)) return missing()
+    if (studio) {
+      if (url.origin === 'http://pmsenthilphotography.com' && read)
+        return Response.redirect(prod + path, 308)
+      if (url.origin !== prod && !(isLocal(url) && env.STUDIO_TEST_SHA256)) return missing()
+      if (path === '/studio') return Response.redirect(url.origin + '/studio/', 308)
+      const file = path.slice(8) || 'index.html'
+      if (Object.hasOwn(mime, file))
+        return new Response(request.method === 'HEAD' ? null : editor[file], {
+          headers: {
+            ...privateHeaders,
+            'Content-Type': mime[file] + '; charset=utf-8',
+          },
+        })
+      if (!path.startsWith(api) && !path.startsWith(preview)) return missing()
+    }
+    if (!studio && !media && !isPage(path)) {
+      if (path !== '/' && !path.endsWith('/') && isPage(path + '/')) {
+        url.pathname += '/'
+        return Response.redirect(url.href, 308)
+      }
+      return env.ASSETS.fetch(request)
+    }
+    try {
+      const result = await env.PORTFOLIO.getByName('exhibition').fetch(request)
+      if (!studio && !media && (result.status === 204 || result.status >= 500))
+        return env.ASSETS.fetch(request)
+      return result
+    } catch {
+      if (!studio && !media) return env.ASSETS.fetch(request)
+      return json({ error: 'Studio is temporarily unavailable. Please try again.' }, 503)
+    }
+  },
+}

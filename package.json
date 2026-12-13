@@ -10,7 +10,8 @@
     "studio": "node studio/server.mjs",
     "test": "node --test test/*.test.mjs",
     "astro": "astro",
-    "check": "node scripts/prepare.mjs && astro check"
+    "check": "node scripts/prepare.mjs && astro check",
+    "build:online": "astro build --config astro.online.mjs && node online/prepare.mjs"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.1",

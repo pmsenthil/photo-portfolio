@@ -1,0 +1,131 @@
+// This exercises an isolated local Worker only. Start it with empty temporary storage.
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+const origin = 'http://127.0.0.1:4391'
+let cookie = '',
+  state
+const api = '/studio/api/'
+const req = (path, options = {}) => fetch(origin + path, { redirect: 'manual', ...options })
+const get = (path, auth = false) => req(path, auth ? { headers: { cookie } } : {})
+const post = async (action, data, status = 200, headers = {}) => {
+  const form = data instanceof FormData
+  const r = await req(api + action, {
+    method: 'POST',
+    headers: {
+      origin,
+      cookie,
+      'X-Studio': '1',
+      ...(!form ? { 'content-type': 'application/json' } : {}),
+      ...headers,
+    },
+    body: form ? data : JSON.stringify(data),
+  })
+  const json = await r.json()
+  assert.equal(r.status, status, action + ' ' + (json.error || 'unexpected response'))
+  if (r.headers.get('set-cookie')) {
+    assert.match(r.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/)
+    cookie = r.headers.get('set-cookie').split(';')[0]
+  }
+  if (r.ok && json.version) state = json
+  return json
+}
+const save = (data, status) => post('save', { version: state.version, ...data }, status)
+const published = async (path = '/') => (await get(path)).text()
+const preview = async (path = '/') => (await get('/studio/preview' + path, true)).text()
+assert.equal((await get(api + 'library')).status, 401)
+assert.equal((await get('/studio/preview/')).status, 303)
+await post('login', { key: 'wrong' }, 401)
+await post('login', { key: 'local-test-key' }, 403, { origin: 'https://example.org' })
+await post('login', { key: 'local-test-key', remember: true })
+assert.equal(state.version, 'initial')
+const before = await published()
+assert.equal(state.library.albums.length, 4)
+assert.equal((await get('/studio/')).status, 200)
+const bookmark = await req('/studio', { headers: { 'Sec-Fetch-Mode': 'navigate' } })
+assert.equal(bookmark.status, 308)
+assert.equal(bookmark.headers.get('location'), origin + '/studio/')
+assert.equal((await get('/studio/server.mjs')).status, 404)
+assert.equal((await get('/_studio/')).status, 404)
+assert.equal((await get('/online/verifier.json')).status, 404)
+console.log('Sign-in, session, private routes and origin checks passed.')
+await save({ action: 'create', title: 'Photo journal', description: 'New collection' })
+assert.equal(state.draft, true)
+assert.equal(state.active, 'photo-journal')
+await save({ action: 'album', key: state.active, title: 'Journal', version: 'initial' }, 409)
+await post('publish', { version: state.version }, 400)
+const fields = {
+  action: 'upload',
+  version: state.version,
+  key: 'photo-journal',
+  title: 'Dusk',
+  alt: 'A jay',
+  caption: 'West',
+  place: 'Flagstaff',
+  region: 'Arizona',
+}
+const form = new FormData()
+form.set('fields', JSON.stringify(fields))
+form.append('print', new Blob(['This is not a photo'], { type: 'image/jpeg' }), 'test.jpg')
+await post('upload', form, 400)
+form.delete('print')
+for (const width of [480, 1150, 2500]) {
+  const bytes = await sharp('src/assets/photos/Birds/01_Arizona_BlueJay.jpg')
+    .resize({ width })
+    .jpeg({ quality: 90 })
+    .toBuffer()
+  form.append('print', new Blob([bytes], { type: 'image/jpeg' }), 'copy.jpg')
+}
+await post('upload', form)
+const added = state.library.albums.at(-1).photos[0]
+assert.equal(added.title, 'Dusk')
+assert.equal((await get(added.full)).status, 404)
+const priv = await get(added.full, true)
+assert.equal(priv.status, 200)
+assert.match(priv.headers.get('cache-control'), /no-store/)
+assert.equal((await get('/gallery/photo-journal/')).status, 404)
+assert.equal(await published(), before)
+assert.match(await preview(), /\/studio\/preview\/gallery\/photo-journal\//)
+assert.match(await preview('/gallery/photo-journal/'), /Dusk/)
+console.log('Private photo uploads, revisions, previews and draft isolation passed.')
+await save({
+  action: 'picture',
+  key: 'photo-journal',
+  id: added.id,
+  title: 'Jay_test',
+  caption: '<script>draft</script>',
+  cover: true,
+  region: 'Arizona',
+})
+await save({ action: 'profile', email: 'example@example.com', bio: 'Test only.', tagline: 'Testing' })
+assert.match(await preview('/about/'), /Test only\./)
+assert.doesNotMatch(await published('/about/'), /Test only\./)
+await post('publish', { version: state.version })
+assert.ok(!state.draft && state.canRestore)
+assert.match(await published(), /Jay_test/)
+assert.doesNotMatch(await published(), /<script>draft<\/script>/)
+assert.match(await published('/gallery/photo-journal/'), /Jay_test/)
+assert.match(await published('/places/'), /Jay_test/)
+assert.match(await published('/about/'), /Test only\./)
+assert.equal((await get('/gallery/photo-journal')).status, 308)
+for (const [, url] of added.srcset.matchAll(/(\/media\/[^ ]+)/g)) {
+  const image = await get(url)
+  assert.equal(image.status, 200)
+  const meta = await sharp(await image.arrayBuffer()).metadata()
+  assert.ok(!meta.exif && meta.format === 'jpeg')
+}
+console.log('Publication, text escaping, live photos, galleries, profile and map passed.')
+await save({ action: 'album', key: 'photo-journal', title: 'Unlisted', hidden: true })
+assert.doesNotMatch(await preview(), /Jay_test/)
+await post('discard', { version: state.version })
+assert.match(await preview(), /Jay_test/)
+await post('restore', { version: state.version })
+assert.doesNotMatch(await preview(), /Jay_test/)
+assert.match(await published(), /Jay_test/)
+await post('publish', { version: state.version })
+assert.doesNotMatch(await published(), /Jay_test/)
+assert.equal((await get(added.full)).status, 404)
+const prior = cookie
+await post('logout', {})
+cookie = prior
+assert.equal((await get(api + 'library', true)).status, 401)
+console.log('Hide, discard, restore, republish and sign out passed.')

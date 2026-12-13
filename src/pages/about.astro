@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
-import { profile, photos } from '../lib/photos'
+import { exhibition } from '../lib/photos'
+const { profile, photos } = exhibition(Astro.locals)
 const p = photos.find((p) => p.link.includes('street')) || photos[0]
 ---
 

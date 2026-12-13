@@ -1,6 +1,7 @@
 ---
-import { profile, albums, photos } from '../lib/photos'
+import { exhibition } from '../lib/photos'
 import Icon from './Icon.astro'
+const { profile, albums, photos } = exhibition(Astro.locals)
 const route = Astro.url.pathname
 const nav = [
   ['Collections', '/#collections'],

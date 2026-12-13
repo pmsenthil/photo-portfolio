@@ -1,12 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
-import { photos } from '../lib/photos'
+import { exhibition } from '../lib/photos'
 import { geoMercator, geoPath, geoCentroid } from 'd3-geo'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 import { feature } from 'topojson-client'
 import us from 'us-atlas/states-10m.json'
 import globe from 'world-atlas/countries-110m.json'
+const { photos } = exhibition(Astro.locals)
 
 const placed = photos.filter((p) => p.place || p.region)
 function regions(raw: unknown, key: string) {

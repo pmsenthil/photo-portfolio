@@ -22,3 +22,6 @@ Thumbs.db
 /public/_astro/
 /public/fonts/
 /src/lib/catalog.json
+
+# Private server bundle
+.online/

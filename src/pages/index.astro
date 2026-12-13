@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Collections from '../components/Collections.astro'
-import { profile, featured as picks } from '../lib/photos'
+import { exhibition } from '../lib/photos'
 import Print from '../components/Print.astro'
 import Heading from '../components/Heading.astro'
 import Icon from '../components/Icon.astro'
 import Controls from '../components/Controls.astro'
+const { profile, featured: picks } = exhibition(Astro.locals)
 ---
 
 <BaseLayout home={picks.length > 0}>

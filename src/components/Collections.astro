@@ -1,9 +1,10 @@
 ---
-import { albums, quantity } from '../lib/photos'
+import { exhibition, quantity } from '../lib/photos'
 import Icon from './Icon.astro'
 import Modes from './Modes.astro'
 import Print from './Print.astro'
 import Controls from './Controls.astro'
+const { albums } = exhibition(Astro.locals)
 const { index = false } = Astro.props
 const covers = albums.filter((a) => a.photos.length)
 ---

@@ -1,9 +1,10 @@
 ---
-import { profile, photos } from '../lib/photos'
+import { exhibition } from '../lib/photos'
 import Header from '../components/Header.astro'
 import Icon from '../components/Icon.astro'
 import Controls from '../components/Controls.astro'
 import '../styles/global.css'
+const { profile, photos } = exhibition(Astro.locals)
 interface Props {
   title?: string
   description?: string
@@ -120,7 +121,7 @@ const route = Astro.url.pathname
                 sourceTitle,
               }),
             ),
-          )}
+          ).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')}
         >
           <div class="viewer-top">
             <a data-album class="under" href="/gallery/">

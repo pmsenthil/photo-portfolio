@@ -1,8 +1,20 @@
 # PM Senthil Photography
 
-An Astro portfolio for PMSenthilkumar. The deployed site is static. Portfolio Studio runs on the photographer’s computer and saves changes into this repository.
+An Astro portfolio for PMSenthilkumar. The photographer can update the website directly from a phone, tablet or computer.
 
-## Edit photographs without writing code
+## Publish from the web
+
+1. Open [Portfolio Studio](https://pmsenthilphotography.com/studio/) and enter the private Studio key. Choose **Stay signed in** only on a personal device.
+2. Choose a collection or select **New album**. Select **Add photograph**, choose an image, and check its title. Add a caption and a description for screen readers. The cover option also features the picture on the homepage.
+3. Choose **Save draft**. You can add more photographs one at a time, select a thumbnail to edit it, choose **Edit album**, or update the biography and contact email under **Edit profile**.
+4. Open **Preview draft**. Return to Studio and select **Publish** and then **Publish to website** to make all saved changes public.
+5. To undo the most recent publication, choose **Restore previous version**, review the draft and publish it. **Discard draft** removes all unpublished changes. Sign out after using a shared device.
+
+The browser creates resized JPEG copies before uploading. Keep originals backed up separately. Place names, camera details, titles and captions you enter will become public when you publish. Hiding a photo takes it out of the gallery. It cannot recall copies someone already saved or remove files from Git history.
+
+## Offline preview for developers
+
+The original local editor still works separately. It changes local source files and never connects to the online Studio library. Use the website above to update the live collection.
 
 On a Mac, open **Open Studio.command** and keep its Terminal window open. **Open Portfolio.command** opens the same preview on the homepage. If needed, install Node.js 24 with npm first. The first launch installs the packages in the lockfile. You can also start Studio on any platform from the repository root.
 
@@ -50,4 +62,14 @@ The curved carousel uses WebGL 2 with a CSS fallback on phones, data saver or re
 
 Cloudflare Workers Builds watches this repository. Pushing to `main` starts a production deployment. Review changes on a separate branch first.
 
-The `photo-portfolio` Worker uses `wrangler.jsonc` to run `npm run build` and serve only the static files in `dist/`. Astro supplies the custom 404 page. Studio runs locally on 127.0.0.1 and stays out of the public build. The security headers and crawler preferences are in `public/`.
+The `photo-portfolio` Worker runs `npm run build` for the static portfolio, then `npm run build:online` for the server renderer and Studio. The Astro templates are shared. Only `dist/` is served as static assets. The private bundle stays under `.online/`.
+
+Cloudflare stores the online catalog, drafts, one previous publication, sessions and uploaded web copies in the SQLite-backed `Portfolio` Durable Object. The original catalog seeds the first edit. After the first publication the online library is authoritative, independent of the repository and local editor. Keep the existing Worker, class, binding, object name and migration history when updating code. Back up new work separately from Git.
+
+The private key is generated outside the repository. Only the SHA-256 verifier belongs in `online/verifier.json`. To replace a lost or compromised key, run `node online/issue-key.mjs ../private-studio-key.txt` from the repository root with a new, private destination outside the repository. Deploy only the updated verifier. A changed verifier invalidates existing sessions. Keep the text file private and use a password manager.
+
+To test online editing locally, use a separate, empty storage directory. In one terminal run the following command. In a second terminal run `node online/test.mjs`. The test uses a local-only key and performs a full publish and restore against the test database.
+
+```sh
+npx wrangler dev --local --ip 127.0.0.1 --port 4391 --persist-to "$(mktemp -d)" --var "STUDIO_TEST_SHA256:$(node -p "require('crypto').createHash('sha256').update('local-test-key').digest('hex')")"
+```

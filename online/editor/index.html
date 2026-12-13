@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#10110f" />
+    <title>Studio · PM Senthil Photography</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/studio/editor.css" />
+    <script src="/studio/editor.js" defer></script>
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="aperture" viewBox="0 0 48 48" fill="currentColor">
+        <path id="blade" d="M14 3.29A23 23 0 0 1 34.3 3.44L33.82 21.6L29.96 14.68Z" />
+        <use href="#blade" transform="rotate(60 24 24)" />
+        <use href="#blade" transform="rotate(120 24 24)" />
+        <use href="#blade" transform="rotate(180 24 24)" />
+        <use href="#blade" transform="rotate(240 24 24)" />
+        <use href="#blade" transform="rotate(300 24 24)" />
+      </symbol>
+    </svg>
+    <main>
+      <section id="entry" class="split">
+        <div class="print">
+          <a class="brand" href="/"
+            ><svg width="39" height="39" aria-hidden="true"><use href="#aperture" /></svg>
+            <span>PM Senthil<small>Photography</small></span></a
+          >
+          <p>Death Valley <span>California</span></p>
+        </div>
+        <div class="login">
+          <form id="signin">
+            <p class="label">Photographer sign-in</p>
+            <h1>Portfolio <em>Studio</em></h1>
+            <p class="intro">Manage your photographs, collections and profile.</p>
+            <input type="text" name="user" value="PM Senthil" hidden autocomplete="username" />
+            <label for="key">Studio key</label>
+            <div class="secret">
+              <input
+                id="key"
+                type="password"
+                autocomplete="current-password"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                maxlength="128"
+              />
+              <button type="button" class="text" id="show">Show</button>
+            </div>
+            <label class="check"
+              ><input type="checkbox" id="remember" /> Stay signed in on this device for 30 days</label
+            >
+            <button class="primary large" id="enter" type="submit">
+              Sign in <span aria-hidden="true">→</span>
+            </button>
+            <p id="error" role="alert"></p>
+            <a class="visit" href="/">View portfolio <span aria-hidden="true">↗</span></a>
+          </form>
+        </div>
+      </section>
+      <section id="workspace" hidden>
+        <header>
+          <h1>
+            <svg width="34" height="34" aria-hidden="true"><use href="#aperture" /></svg> PM Senthil
+            <em>Studio</em>
+          </h1>
+          <div class="group">
+            <a href="/" target="_blank" rel="noopener">Live website ↗</a
+            ><button class="text" id="logout">Sign out</button>
+          </div>
+        </header>
+        <div class="release">
+          <div>
+            <div id="status" class="label"></div>
+            <span id="hint"></span>
+          </div>
+          <div class="group">
+            <a id="preview" class="button" target="_blank" rel="noopener" href="/studio/preview/"
+              >Preview draft ↗</a
+            >
+            <button class="primary" id="publish">Publish</button>
+          </div>
+        </div>
+        <div class="work">
+          <nav aria-label="Library">
+            <div class="label">Collections</div>
+            <div id="albums"></div>
+            <select id="mobile" aria-label="Collection"></select>
+            <button id="create" class="text">＋ New album</button>
+            <button id="profile" class="text">Edit profile</button>
+          </nav>
+          <section id="collection">
+            <div id="photos-head">
+              <div>
+                <h2 id="album-title"></h2>
+                <p id="description"></p>
+              </div>
+              <div class="group">
+                <button id="album">Edit album</button>
+                <button id="upload" class="primary">＋ Add photograph</button>
+              </div>
+            </div>
+            <p id="summary"></p>
+            <div id="grid"></div>
+          </section>
+        </div>
+        <footer>
+          <p>Keep your originals backed up. Studio saves resized copies for the web.</p>
+          <button class="text" id="discard">Discard draft</button>
+          <button class="text" id="restore">Restore previous version</button>
+        </footer>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="edit-title">
+      <form id="edit">
+        <div class="dialog-head">
+          <h2 id="edit-title"></h2>
+          <button type="button" class="text" id="cancel">Cancel</button>
+        </div>
+        <fieldset id="album-fields">
+          <label>Album name<input name="title" maxlength="90" required /></label>
+          <label>Description<textarea name="description" rows="3" maxlength="800"></textarea></label>
+          <label class="check"
+            ><input type="checkbox" name="hidden" /> Hide this album from the website</label
+          >
+        </fieldset>
+        <fieldset id="profile-fields">
+          <label>About me<textarea name="bio" rows="6" maxlength="2200" required></textarea></label>
+          <label>Contact email<input name="email" type="email" maxlength="240" required /></label>
+          <label>Opening line<input name="tagline" maxlength="140" required /></label>
+        </fieldset>
+        <fieldset id="picture-fields">
+          <label id="picker"
+            >Select a photograph
+            <input
+              type="file"
+              id="photo"
+              accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+            />
+            <small
+              >Choose a JPG, PNG, WebP, AVIF or a supported phone photo under 80 MB. Only web copies
+              leave your device.</small
+            ></label
+          >
+          <img id="image" alt="" hidden />
+          <label>Photograph title<input name="title" maxlength="100" required /></label>
+          <label>Caption<textarea name="caption" rows="2" maxlength="600"></textarea></label>
+          <label
+            >Describe the photograph for screen readers<textarea
+              name="alt"
+              rows="2"
+              maxlength="600"
+            ></textarea>
+          </label>
+          <label class="check"
+            ><input type="checkbox" name="cover" /> Make this the album cover and feature it on the
+            homepage</label
+          >
+          <label class="check" id="hide-photo"
+            ><input type="checkbox" name="hidden" /> Hide this photograph from the website</label
+          >
+          <details>
+            <summary>Place and camera details</summary>
+            <small>These details will be public. Leave them blank to keep them private.</small>
+            <label>Place name<input name="place" maxlength="70" placeholder="Death Valley" /></label>
+            <label
+              >US state or country for the map<input
+                name="region"
+                maxlength="70"
+                placeholder="California"
+            /></label>
+            <label>Camera, lens or exposure<input name="camera" maxlength="160" /></label>
+          </details>
+        </fieldset>
+        <p id="confirm"></p>
+        <p id="feedback" role="status"></p>
+        <button type="submit" class="primary large" id="save">Save draft</button>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

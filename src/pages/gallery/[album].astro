@@ -1,15 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import Gallery from '../../components/Gallery.astro'
-import { photos, albums } from '../../lib/photos'
+import { albums as originals, exhibition } from '../../lib/photos'
 
 export function getStaticPaths() {
-  return albums.map((album, i) => ({
-    params: { album: album.key },
-    props: { album, next: albums[(i + 1) % albums.length] },
-  }))
+  return originals.map((album) => ({ params: { album: album.key } }))
 }
-const { album, next } = Astro.props
+const { albums, photos } = exhibition(Astro.locals)
+const index = albums.findIndex((item) => item.key === Astro.params.album)
+if (index === -1) return new Response(null, { status: 404 })
+const album = albums[index]
+const next = albums[(index + 1) % albums.length]
 // Keep the lightbox navigable in collections with just one photograph.
 const selection = album.photos.length > 1 ? photos.filter((p) => p.link === album.url) : photos
 ---

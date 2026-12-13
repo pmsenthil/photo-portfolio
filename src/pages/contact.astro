@@ -2,7 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
 import Icon from '../components/Icon.astro'
-import { profile, photos } from '../lib/photos'
+import { exhibition } from '../lib/photos'
+const { profile, photos } = exhibition(Astro.locals)
 ---
 
 <BaseLayout title="Contact" description={'Contact ' + profile.name + ' at ' + profile.email}>
