@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Portfolio Studio · PM Senthil</title>
+    <link rel="stylesheet" href="editor.css" />
+    <script src="editor.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>PM Senthil <em>Studio</em></h1>
+      <a href="/" target="_blank" rel="noopener">Preview website</a>
+    </header>
+    <aside>
+      Changes stay on this computer. Saving rebuilds the local preview. Refresh any open preview tabs to see
+      the changes.
+    </aside>
+    <div class="bar">
+      <label
+        >Collection
+        <select id="albums"></select
+      ></label>
+      <button id="new">New album</button>
+      <button id="about">Edit profile</button>
+    </div>
+    <main>
+      <section id="collection">
+        <div class="head">
+          <div>
+            <h2></h2>
+            <p id="description"></p>
+          </div>
+          <div class="actions">
+            <button id="rename">Edit album</button><button class="primary" id="add">Add photograph</button>
+          </div>
+        </div>
+        <p id="empty" hidden>There are no photographs in this album yet. Choose Add photograph to start.</p>
+        <div id="photos"></div>
+      </section>
+    </main>
+    <p id="status" role="status"></p>
+    <dialog>
+      <form>
+        <div class="head">
+          <h2></h2>
+          <button type="button" id="cancel">Cancel</button>
+        </div>
+        <fieldset id="album-fields">
+          <label>Album name<input name="title" required maxlength="90" /></label>
+          <label>Description<textarea name="description" rows="3" maxlength="800"></textarea></label>
+        </fieldset>
+        <fieldset id="profile-fields">
+          <label>About me<textarea name="bio" rows="6" maxlength="2200" required></textarea></label>
+          <label>Contact email<input name="email" type="email" required maxlength="240" /></label>
+          <label>Opening line<input name="tagline" maxlength="140" /></label>
+        </fieldset>
+        <fieldset id="picture-fields">
+          <label id="upload"
+            >Photograph · JPG, PNG, WebP or AVIF<input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              name="upload"
+            />A web copy up to 2,500 pixels will be saved without embedded metadata. Your original stays
+            where it is.</label
+          >
+          <img id="image" alt="" hidden />
+          <label>Photograph title<input name="title" maxlength="100" required /></label>
+          <label>Caption<textarea name="caption" rows="2" maxlength="600"></textarea></label>
+          <label
+            >Describe the photograph for screen readers<textarea
+              name="alt"
+              rows="2"
+              maxlength="600"
+            ></textarea>
+          </label>
+          <label class="cover"
+            ><input type="checkbox" name="cover" />Use as the album cover and feature it on the
+            homepage</label
+          >
+          <details>
+            <summary>Optional place and camera details</summary>
+            <p>Only add locations you want to show publicly. The map uses regional markers.</p>
+            <label>Place name<input name="place" maxlength="70" placeholder="Death Valley" /></label>
+            <label
+              >US state or country for the map<input name="region" maxlength="70" placeholder="California"
+            /></label>
+            <label>Camera, lens or exposure<input name="camera" maxlength="160" /></label>
+          </details>
+        </fieldset>
+        <p id="message" role="status"></p>
+        <button class="primary" type="submit">Save and rebuild preview</button>
+      </form>
+    </dialog>
+  </body>
+</html>

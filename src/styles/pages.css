@@ -1,0 +1,245 @@
+.essay,
+.contact,
+.atlas {
+  padding: 28px var(--gutter) 0;
+}
+.essay,
+.contact {
+  min-height: calc(100svh - var(--bar) - 105px);
+}
+.essay {
+  display: grid;
+  grid-template-columns: 48% 46%;
+  align-items: center;
+  gap: 6%;
+  padding-block: 55px;
+}
+.essay h1,
+.contact h1 {
+  margin: 40px 0 25px;
+  font-size: clamp(3.3rem, 5.75vw, 8.7rem);
+  letter-spacing: -0.05em;
+}
+.essay .story,
+.contact h1 + p {
+  max-width: 44ch;
+  font-size: clamp(1.1rem, 1.3vw, 1.36rem);
+  line-height: 1.65;
+  color: #c8c7bf;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+.essay .story + a {
+  margin-top: 32px;
+}
+.essay figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 15px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.essay figure {
+  animation: lift 0.9s var(--ease);
+}
+.essay figure > a {
+  display: block;
+}
+.contact {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  padding-top: 7vh;
+}
+.contact h1 {
+  font-size: clamp(4.2rem, 10vw, 14rem);
+  margin-bottom: 8px;
+}
+.contact h1 + p {
+  max-width: 64ch;
+}
+.mail {
+  display: flex;
+  align-items: center;
+  margin-top: 15px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mail a {
+  font-size: clamp(1.18rem, 2vw, 2rem);
+}
+.mail span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.panorama {
+  height: clamp(165px, 28svh, 420px);
+  overflow: hidden;
+}
+.panorama img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 60%;
+  transition: transform 1.45s var(--ease);
+}
+.panorama:hover img {
+  transform: scale(1.04);
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  align-items: center;
+  gap: 5%;
+  min-height: calc(100svh - var(--bar) - 110px);
+  overflow: hidden;
+}
+.atlas h1 {
+  margin-top: 8px;
+}
+.atlas h1 + p {
+  font-size: 1.05rem;
+  color: var(--muted);
+  max-width: 39ch;
+}
+.map {
+  margin-top: 20px;
+  position: relative;
+  isolation: isolate;
+}
+.map > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 48svh;
+}
+.map .state {
+  fill: #242627;
+  stroke: #4d5051;
+  stroke-width: 1;
+  transition: fill 0.45s;
+}
+.map .active {
+  fill: #374967;
+}
+.map .ocean {
+  font: italic 21px var(--serif);
+  letter-spacing: 0.06em;
+  fill: #a1a9ad;
+}
+.map .state-name {
+  pointer-events: none;
+  font: 500 13px Instrument;
+  letter-spacing: 0.17em;
+  fill: #999e9e;
+  text-anchor: middle;
+}
+.map .pin {
+  cursor: pointer;
+  outline: none;
+}
+.map .pin circle:first-of-type {
+  fill: none;
+  stroke: #fcf8e9;
+  stroke-width: 1;
+  opacity: 0.45;
+  transition: r 0.4s;
+}
+.map .pin circle:last-of-type {
+  fill: #f5f2ea;
+  stroke: #121415;
+  stroke-width: 2;
+}
+.map .pin text {
+  paint-order: stroke;
+  stroke: #151719;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  fill: var(--paper);
+  font: 520 19px Instrument;
+}
+.map .pin:hover circle:first-of-type,
+.map .pin.selected circle:first-of-type,
+.map .pin:focus-visible circle:first-of-type {
+  r: 19px;
+  opacity: 1;
+}
+.place-nav {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.place-nav button {
+  min-height: 44px;
+  color: var(--muted);
+}
+.place-nav [aria-pressed='true'] {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 7px;
+}
+.place-preview {
+  animation: lift 0.65s var(--ease);
+}
+.place-preview figure > a {
+  display: block;
+}
+.place-preview img {
+  width: 100%;
+  max-height: 57svh;
+  object-fit: contain;
+}
+.place-preview figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 22px;
+}
+.place-preview figcaption > a:first-child {
+  font: 375 clamp(2rem, 3vw, 4rem) / 1 var(--serif);
+  letter-spacing: -0.045em;
+}
+.place-preview .under {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.place-preview .controls {
+  margin-top: 22px;
+}
+@media (max-width: 850px) {
+  .essay,
+  .atlas {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 40px;
+  }
+  .essay h1 {
+    font-size: clamp(2.75rem, 10.7vw, 5.4rem);
+    margin: 34px 0 25px;
+  }
+  .essay .story {
+    max-width: 100%;
+  }
+  .essay,
+  .contact {
+    min-height: auto;
+    padding-block: 30px 15px;
+  }
+  .map > svg {
+    max-height: 39svh;
+  }
+  .place-nav {
+    justify-content: center;
+  }
+  .contact h1 {
+    font-size: 14.2vw;
+  }
+}
+.js .place-frames .place-preview:not(.current) {
+  display: none;
+}

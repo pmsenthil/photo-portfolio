@@ -1,0 +1,16 @@
+{
+  "title": "Street",
+  "description": "Beautiful street Pictures.",
+  "order": 3,
+  "pictures": {
+    "01_Ram_inAz_Highway.jpg": {
+      "title": "Arizona Highway",
+      "caption": "Ram on an Arizona highway.",
+      "alt": "Ram sits beside the yellow centerline of an empty desert highway with mountains in the distance.",
+      "place": "Arizona",
+      "region": "Arizona",
+      "sourceTitle": "Ram inAz Highway",
+      "camera": "Nikon Z 8"
+    }
+  }
+}

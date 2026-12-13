@@ -1,0 +1,26 @@
+---
+const {
+  photo: p,
+  sizes = '100vw',
+  eager = false,
+  priority = false,
+  class: cls = '',
+  decorative = false,
+  transition = false,
+} = Astro.props
+---
+
+<img
+  class={cls}
+  width={p.width}
+  height={p.height}
+  src={p.src}
+  srcset={p.srcset}
+  sizes={sizes}
+  alt={decorative ? '' : p.alt}
+  decoding="async"
+  draggable="false"
+  fetchpriority={priority ? 'high' : 'auto'}
+  loading={eager || priority ? 'eager' : 'lazy'}
+  style={'--proof:url(' + p.blur + ')' + (transition ? ';view-transition-name:art-' + p.id : '')}
+/>

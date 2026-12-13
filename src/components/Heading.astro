@@ -1,0 +1,14 @@
+---
+const { text } = Astro.props
+const parts = text.split(' ')
+const last = parts.length > 1 ? parts.pop() : ''
+---
+
+{parts.join(' ')}{
+  last && (
+    <>
+      {' '}
+      <em>{last}</em>
+    </>
+  )
+}

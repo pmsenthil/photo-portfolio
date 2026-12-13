@@ -1,32 +1,175 @@
 ---
-import Header from '../components/Header.astro';
-import { site } from '../site.config';
-import '../styles/global.css';
-
+import { profile, photos } from '../lib/photos'
+import Header from '../components/Header.astro'
+import Icon from '../components/Icon.astro'
+import Controls from '../components/Controls.astro'
+import '../styles/global.css'
 interface Props {
-  title?: string;
-  description?: string;
+  title?: string
+  description?: string
+  home?: boolean
+  images?: typeof photos
+  cover?: { src: string }
 }
-const { title, description = site.tagline } = Astro.props;
-const fullTitle = title ? `${title} · ${site.name}` : site.name;
-const year = new Date().getFullYear();
+const {
+  title,
+  description = profile.tagline,
+  home = false,
+  images = photos,
+  cover = photos[0],
+} = Astro.props
+const fullTitle = title ? title + ' · ' + profile.brand : profile.brand
+const route = Astro.url.pathname
 ---
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0e0e" />
     <meta name="description" content={description} />
+    <meta name="author" content={profile.name} />
+    <link rel="canonical" href={new URL(route, Astro.site)} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {cover && <meta property="og:image" content={new URL(cover.src, Astro.site)} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{fullTitle}</title>
+    <link
+      rel="preload"
+      href="/fonts/newsreader-latin-standard-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline src="/start.js"></script>
   </head>
-  <body>
+  <body class:list={[{ home }]}>
+    <a class="skip" href="#main">Skip to content</a>
+    {
+      home && (
+        <div class="intro" aria-label="Introduction">
+          <div class="intro-title">
+            <>
+              <Icon name="aperture" size={48} />
+              <div>
+                <span>{profile.wordmark}</span>
+              </div>
+              <small>{profile.tagline}</small>
+            </>
+          </div>
+          <button type="button" data-skip>
+            Skip intro <Icon name="close" size={16} />
+          </button>
+        </div>
+      )
+    }
     <Header />
-    <main>
-      <slot />
-    </main>
+    <main id="main" tabindex="-1"><slot /></main>
     <footer>
-      <p>© {year} {site.author}. All photographs are copyrighted and may not be used without permission.</p>
+      <span
+        >{'© ' + new Date().getFullYear() + ' ' + profile.name + '.'} <span>All photographs are copyrighted and may not be used without permission.</span
+        ></span
+      >
+      <button class="under js-only" data-motion>Reduce motion</button>
+      <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>
     </footer>
+    {
+      images.length > 0 && (
+        <dialog
+          id="viewer"
+          aria-label="Full screen photographs"
+          data-lenis-prevent
+          data-photos={JSON.stringify(
+            images.map(
+              ({
+                id,
+                title,
+                caption,
+                alt,
+                place,
+                camera,
+                link,
+                album,
+                full,
+                srcset,
+                width,
+                height,
+                sourceTitle,
+              }) => ({
+                id,
+                title,
+                caption,
+                alt,
+                place,
+                camera,
+                link,
+                album,
+                full,
+                srcset,
+                width,
+                height,
+                sourceTitle,
+              }),
+            ),
+          )}
+        >
+          <div class="viewer-top">
+            <a data-album class="under" href="/gallery/">
+              Collections
+            </a>
+            <div>
+              <button
+                aria-label="Photograph details"
+                data-info
+                aria-expanded="false"
+                aria-controls="details"
+              >
+                <Icon name="info" />
+              </button>
+              <button aria-label="Zoom in" data-zoom aria-pressed="false">
+                <>
+                  <Icon name="plus" />
+                  <Icon name="minus" />
+                </>
+              </button>
+              <button aria-label="Close photograph" data-close autofocus>
+                <Icon name="close" size={28} />
+              </button>
+            </div>
+          </div>
+          <div class="viewer-stage">
+            <img data-print alt="" draggable="false" />
+          </div>
+          <div class="viewer-bottom">
+            <div aria-live="polite" aria-atomic="true">
+              <>
+                <span data-name />
+                <span class="sr" data-position />
+              </>
+            </div>
+            <Controls total={images.length} />
+          </div>
+          <section id="details" aria-label="Photograph details" hidden>
+            <button aria-label="Close details">
+              <Icon name="close" size={20} />
+            </button>
+            <h2 />
+            <p data-caption />
+            <dl />
+          </section>
+        </dialog>
+      )
+    }
+    <div id="cursor" aria-hidden="true"><Icon name="expand" size={23} /></div>
+    <script src="../scripts/site.js"></script>
   </body>
 </html>

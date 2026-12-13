@@ -1,0 +1,13 @@
+---
+import Icon from './Icon.astro'
+const { index = false, grid = false } = Astro.props
+---
+
+<div class="modes js-only" role="group" aria-label="Viewing mode">
+  <button data-mode="gallery" aria-pressed={index ? 'false' : 'true'}
+    ><Icon name="gallery" size={20} />Gallery</button
+  >
+  <button data-mode="index" aria-pressed={index ? 'true' : 'false'}
+    ><Icon name={grid ? 'index' : 'list'} size={19} />Index</button
+  >
+</div>

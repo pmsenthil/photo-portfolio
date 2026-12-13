@@ -1,0 +1,15 @@
+{
+  "title": "Landscapes",
+  "description": "Mountains, coasts and open skies.",
+  "order": 1,
+  "pictures": {
+    "01_DeathValley_Sunnyday.jpg": {
+      "title": "Death Valley",
+      "caption": "Death Valley on a sunny day.",
+      "alt": "Clouds drift over the mountains and salt flats of Death Valley, seen from a rocky ridge.",
+      "place": "Death Valley",
+      "region": "California",
+      "sourceTitle": "DeathValley Sunnyday"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Birds",
+  "description": "Birds in their natural habitat.",
+  "order": 4,
+  "pictures": {
+    "01_Arizona_BlueJay.jpg": {
+      "title": "Arizona Jay",
+      "place": "Arizona",
+      "region": "Arizona",
+      "sourceTitle": "Arizona BlueJay",
+      "camera": "Nikon Z 8",
+      "alt": "A blue jay with a dark crest perches on a pine branch, framed by soft green needles."
+    }
+  }
+}

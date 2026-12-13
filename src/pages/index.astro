@@ -1,30 +1,67 @@
 ---
-import { Image } from 'astro:assets';
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { site } from '../site.config';
-import { photosIn } from '../lib/photos';
-
-const albums = site.albums.map((a) => ({ ...a, cover: photosIn(a.slug)[0] }));
+import BaseLayout from '../layouts/BaseLayout.astro'
+import Collections from '../components/Collections.astro'
+import { profile, featured as picks } from '../lib/photos'
+import Print from '../components/Print.astro'
+import Heading from '../components/Heading.astro'
+import Icon from '../components/Icon.astro'
+import Controls from '../components/Controls.astro'
 ---
-<BaseLayout>
-  <section class="hero">
-    <h1>{site.name}</h1>
-    <p>{site.tagline}</p>
-  </section>
 
-  <ul class="albums">
-    {albums.map((a) => (
-      <li>
-        <a href={`/gallery/${a.slug}/`}>
-          {a.cover ? (
-            <Image src={a.cover.src} alt={a.cover.alt} widths={[600, 900]} sizes="(max-width: 700px) 100vw, 33vw" format="webp" />
-          ) : (
-            <div class="placeholder">No photos yet</div>
-          )}
-          <h2>{a.title}</h2>
-          <p>{a.description}</p>
+<BaseLayout home={picks.length > 0}>
+  <h1 class="sr">{profile.brand} — {profile.tagline}</h1>
+  {
+    picks.length > 0 && (
+      <section class="hero" aria-label="Featured photographs" aria-roledescription="carousel">
+        <div class="hero-frames">
+          {picks.map((p, i) => (
+            <a
+              class:list={[
+                'hero-frame',
+                { 'is-current': i === 0, signed: p.sourceTitle === 'Graduation2024' },
+              ]}
+              href={p.full}
+              data-open={p.id}
+              aria-label={'View ' + p.title + ' full screen'}
+              aria-hidden={i !== 0 ? 'true' : undefined}
+              tabindex={i === 0 ? 0 : -1}
+            >
+              <Print
+                photo={p}
+                sizes="(max-aspect-ratio: 1/1) 155vh, 100vw"
+                priority={i === 0}
+                eager={i === 0}
+              />
+            </a>
+          ))}
+        </div>
+        <div class="hero-caption" aria-live="polite">
+          {picks.map((p, i) => (
+            <div hidden={i !== 0}>
+              <a href={p.link} class="eyebrow">
+                {p.album}
+              </a>
+              <h2 class:list={{ long: p.title.length > 13, road: p.sourceTitle === 'Ram inAz Highway' }}>
+                <a href={p.full} data-open={p.id}>
+                  <Heading text={p.title} />
+                </a>
+              </h2>
+              <a href={p.full} class="view-print" data-open={p.id}>
+                <Icon name="expand" size={18} />
+                <span class="under">View photograph</span>
+              </a>
+            </div>
+          ))}
+        </div>
+        <a class="explore" href="#collections">
+          <>
+            <span>Scroll to explore</span>
+            <i />
+          </>
         </a>
-      </li>
-    ))}
-  </ul>
+        <Controls total={picks.length} />
+      </section>
+    )
+  }
+  <Collections />
 </BaseLayout>

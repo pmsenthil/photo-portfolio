@@ -1,0 +1,170 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import Print from '../components/Print.astro'
+import { photos } from '../lib/photos'
+import { geoMercator, geoPath, geoCentroid } from 'd3-geo'
+import type { Topology, GeometryCollection } from 'topojson-specification'
+import { feature } from 'topojson-client'
+import us from 'us-atlas/states-10m.json'
+import globe from 'world-atlas/countries-110m.json'
+
+const placed = photos.filter((p) => p.place || p.region)
+function regions(raw: unknown, key: string) {
+  const data = raw as Topology<Record<string, GeometryCollection<{ name: string }>>>
+  return feature(data, data.objects[key]).features
+}
+const states = regions(us, 'states')
+const countries = regions(globe, 'countries')
+const local = placed.every(
+  (p) => !p.region || ['California', 'Arizona', 'Nevada', 'Utah'].includes(p.region),
+)
+const world = placed.some((p) => p.region && !states.some((s) => s.properties.name === p.region))
+const projection = geoMercator().clipExtent([
+  [0, 0],
+  [580, 440],
+])
+if (local) projection.center([-117.35, 36.2]).translate([290, 220]).scale(1520)
+else if (world) projection.center([0, 20]).translate([290, 220]).scale(90)
+else projection.center([-98, 39]).translate([290, 220]).scale(490)
+const path = geoPath(projection).digits(1)
+const shapes = [...countries, ...states].filter(
+  (s) => s.properties.name !== 'United States of America' && s.properties.name !== 'Antarctica',
+)
+const background = shapes.map((s) => ({ name: s.properties.name, d: path(s) })).filter((s) => s.d)
+const once = new Set()
+const pins = placed
+  .map((p, i) => {
+    const region = shapes.find((s) => s.properties.name === p.region)
+    if (!region || once.has(p.region)) return null
+    once.add(p.region)
+    const deathValley = p.sourceTitle === 'DeathValley Sunnyday' && p.region === 'California'
+    const point = projection(deathValley ? [-116.9, 36.4] : geoCentroid(region))
+    if (!point) return null
+    const multiple = placed.filter((q) => q.region === p.region).length > 1
+    return { point, i, name: multiple ? p.region : p.place || p.region }
+  })
+  .filter((pin) => pin !== null)
+---
+
+<BaseLayout title="Places" description="Browse photographs by region." images={placed}>
+  <article class="atlas">
+    <div>
+      <h1>Places</h1>
+      <p>Explore the photographs by region.</p>
+      {
+        pins.length > 0 && (
+          <div class="map">
+            <svg viewBox="0 0 580 440" role="group" aria-label="Approximate regions">
+              {background.map((s) => (
+                <path
+                  class:list={['state', { active: s.name === placed[0].region }]}
+                  d={s.d}
+                  data-region={s.name}
+                />
+              ))}
+              {local && (
+                <>
+                  <text class="ocean" x="36" y="304">
+                    Pacific Ocean
+                  </text>
+                  <text class="state-name" x="290" y="95">
+                    NEVADA
+                  </text>
+                  <text class="state-name" x="447" y="70">
+                    UTAH
+                  </text>
+                  <text class="state-name" transform="translate(187 189) rotate(49)">
+                    CALIFORNIA
+                  </text>
+                </>
+              )}
+              {pins.map(({ point: [x, y], i, name }) => (
+                <g
+                  class:list={['pin', { selected: i === 0 }]}
+                  transform={'translate(' + x + ' ' + y + ')'}
+                  tabindex="0"
+                  role="button"
+                  aria-label={'Show ' + name}
+                  data-state={placed[i].region}
+                  data-place={i}
+                  aria-pressed={i === 0 ? 'true' : 'false'}
+                >
+                  <circle r="13" />
+                  <circle r="6" />
+                  <text x={x > 392 ? -21 : 21} y="6" text-anchor={x > 392 ? 'end' : 'start'}>
+                    {name}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        )
+      }
+      <div class="place-nav js-only" role="group" aria-label="Places">
+        {
+          placed.map((p, i) => (
+            <button data-place={i} aria-pressed={i === 0 ? 'true' : 'false'} data-state={p.region}>
+              {placed.filter((q) => q.place === p.place).length > 1 ? p.title : p.place || p.region}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+    <div aria-live="polite" class="place-frames">
+      {
+        placed.map((p, i) => (
+          <div class:list={['place-preview', { current: i === 0 }]}>
+            <figure>
+              <a href={p.full} data-open={p.id} aria-label={'View ' + p.title}>
+                <Print photo={p} priority={i === 0} sizes="(max-width: 850px) 90vw, 50vw" />
+              </a>
+              <figcaption>
+                <>
+                  <a href={p.full} data-open={p.id}>
+                    {p.title}
+                  </a>
+                  <a class="under" href={p.link}>
+                    {p.album}
+                  </a>
+                </>
+              </figcaption>
+            </figure>
+          </div>
+        ))
+      }
+    </div>
+  </article>
+</BaseLayout>
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[data-place]')]
+  const pins = [...document.querySelectorAll<SVGGElement>('g[data-place]')]
+  const frames = [...document.querySelectorAll('.place-preview')]
+  function choose(id: string) {
+    const state = buttons[Number(id)].dataset.state
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === id)))
+    pins.forEach((pin) => {
+      const active = pin.dataset.state === state
+      pin.setAttribute('aria-pressed', String(active))
+      pin.classList.toggle('selected', active)
+    })
+    document
+      .querySelectorAll<SVGElement>('[data-region]')
+      .forEach((path) => path.classList.toggle('active', path.dataset.region === state))
+    frames.forEach((f, i) => f.classList.toggle('current', String(i) === id))
+  }
+  for (const b of buttons) b.addEventListener('click', () => choose(b.dataset.place!))
+  for (const pin of pins) {
+    const group = buttons.filter((b) => b.dataset.state === pin.dataset.state)
+    const select = () => {
+      const index = group.findIndex((b) => b.getAttribute('aria-pressed') === 'true')
+      choose(group[(index + 1) % group.length].dataset.place!)
+    }
+    pin.addEventListener('click', select)
+    pin.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault()
+        select()
+      }
+    })
+  }
+</script>

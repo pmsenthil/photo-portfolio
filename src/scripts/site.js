@@ -1,0 +1,161 @@
+import Lenis from 'lenis'
+import 'lenis/dist/lenis.css'
+import { lightbox } from './viewer'
+import { $$, wrap, reduce, swipe, steps, setCounter } from './util'
+import { carousel } from './carousel'
+
+const find = (q) => document.querySelector(q)
+const skip = () => document.documentElement.classList.remove('premiere')
+find('[data-skip]')?.addEventListener('click', skip)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || e.key === 'Tab') skip()
+})
+const menu = find('#navigation'),
+  opener = find('.menu-trigger')
+opener.onclick = () => {
+  menu.showModal()
+  opener.setAttribute('aria-expanded', 'true')
+}
+menu.addEventListener('close', () => opener.setAttribute('aria-expanded', 'false'))
+menu.addEventListener('click', (e) => {
+  if (e.target.closest('a,button')) menu.close()
+})
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    skip()
+    menu.close()
+  }
+})
+const header = find('[data-header]'),
+  hero = find('.hero')
+function onScroll() {
+  if (!hero) return
+  const y = window.scrollY,
+    h = hero.offsetHeight
+  header.classList.toggle('solid', y > Math.min(h * 0.3, 155))
+  if (y < h + 10 || !document.body.style.getPropertyValue('--arrival')) {
+    document.body.style.setProperty(
+      '--arrival',
+      reduce.matches ? '1' : String(Math.min(1, Math.max(0, (y / h - 0.12) * 1.55))),
+    )
+    hero.style.setProperty('--drift', reduce.matches ? '0px' : y * 0.15 + 'px')
+    hero.style.setProperty(
+      '--remaining',
+      reduce.matches ? '1' : String(Math.max(0, Math.min(1, 1.7 - (y / h) * 2.6))),
+    )
+  } else document.body.style.setProperty('--arrival', '1')
+}
+window.addEventListener('scroll', onScroll, { passive: true })
+window.addEventListener('resize', onScroll)
+onScroll()
+let lenis
+const motion = () => {
+  lenis?.destroy()
+  lenis = null
+  if (!reduce.matches && matchMedia('(pointer:fine)').matches) {
+    lenis = new Lenis({
+      autoRaf: true,
+      lerp: 0.115,
+      smoothWheel: true,
+      anchors: true,
+      allowNestedScroll: true,
+      prevent: () => !!document.querySelector('dialog[open]'),
+    })
+  }
+  onScroll()
+}
+motion()
+reduce.addEventListener('change', motion)
+const modal = find('#viewer')
+if (modal) lightbox(modal)
+for (const root of $$('[data-switch]')) {
+  const buttons = $$('[data-mode]', root)
+  const select = (mode) => {
+    root.dataset.mode = mode
+    for (const b of buttons) b.setAttribute('aria-pressed', String(mode === b.dataset.mode))
+    if (hero && root.id === 'collections' && Math.abs(root.getBoundingClientRect().top) > 2) {
+      if (lenis) lenis.scrollTo(root, { immediate: true })
+      else root.scrollIntoView()
+    }
+    root.dispatchEvent(new Event('modechange'))
+  }
+  for (const b of buttons)
+    b.onclick = () => {
+      if (root.dataset.mode === b.dataset.mode) return
+      const update = () => select(b.dataset.mode)
+      if (document.startViewTransition && !reduce.matches)
+        document.startViewTransition(update).ready.catch(() => {})
+      else update()
+    }
+}
+function deck(root, frames, labels, stage) {
+  let i = 0
+  const advance = (dir) => {
+    if (frames.length <= 1) return
+    i = wrap(i + dir, frames.length)
+    frames.forEach((el, j) => {
+      if (root === hero) {
+        el.classList.toggle('is-current', i === j)
+        el.setAttribute('aria-hidden', String(i !== j))
+        el.tabIndex = i === j ? 0 : -1
+      } else el.hidden = i !== j
+      labels[j].hidden = i !== j
+    })
+    setCounter(root, i)
+  }
+  steps(root, advance)
+  swipe(stage, advance)
+  return advance
+}
+const moveHero = hero && deck(hero, $$('.hero-frame'), $$('.hero-caption>div'), find('.hero-frames'))
+const album = find('.album-gallery')
+const moveAlbum =
+  album && deck(album, $$('.album-frames a'), $$('.album-caption [aria-live] a'), find('.album-frames'))
+const stage = find('.stage')
+const moveStage = stage && carousel(stage)
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey || find('dialog[open]')) return
+  const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+  if (!delta) return
+  const next =
+    hero && hero.getBoundingClientRect().bottom > innerHeight * 0.5
+      ? moveHero
+      : stage?.clientHeight
+        ? moveStage
+        : album?.clientHeight
+          ? moveAlbum
+          : null
+  if (next) {
+    e.preventDefault()
+    next(delta)
+  }
+})
+const cursor = find('#cursor')
+if (matchMedia('(pointer:fine)').matches) {
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      const show =
+        !reduce.matches && e.pointerType === 'mouse' && !e.buttons && e.target.closest('[data-open] img')
+      cursor.classList.toggle('visible', !!show)
+      document.body.classList.toggle('custom-pointer', !!show)
+      if (show) cursor.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0)'
+    },
+    { passive: true },
+  )
+  document.addEventListener('pointerleave', () => cursor.classList.remove('visible'))
+  document.addEventListener('click', () => cursor.classList.remove('visible'))
+  window.addEventListener('scroll', () => cursor.classList.remove('visible'), { passive: true })
+}
+const copy = find('[data-copy]')
+if (copy)
+  copy.onclick = async () => {
+    const feedback = copy.nextElementSibling
+    try {
+      await navigator.clipboard.writeText(copy.previousElementSibling.textContent)
+      feedback.textContent = 'Email copied'
+    } catch {
+      feedback.textContent = 'Select the address to copy it'
+    }
+    setTimeout(() => (feedback.textContent = ''), 2400)
+  }

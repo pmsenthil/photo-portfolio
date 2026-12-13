@@ -1,0 +1,25 @@
+---
+import Icon from './Icon.astro'
+const count = (n: number) => String(n).padStart(2, '0')
+const { total, label = 'photograph', progress = true } = Astro.props
+---
+
+<div class="controls js-only" hidden={total < 2}>
+  {
+    progress && (
+      <div class="counter" aria-hidden="true">
+        <>
+          <span data-number>01</span>
+          <span class="meter">
+            <i style={'--total:' + total} />
+          </span>
+          <span>{count(total)}</span>
+        </>
+      </div>
+    )
+  }
+  <button class="round" data-step="-1" aria-label={'Previous ' + label}
+    ><Icon name="back" size={20} /></button
+  >
+  <button class="round" data-step="1" aria-label={'Next ' + label}><Icon name="next" size={20} /></button>
+</div>

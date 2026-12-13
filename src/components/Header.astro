@@ -1,15 +1,55 @@
 ---
-import { site } from '../site.config';
-const path = Astro.url.pathname;
+import { profile, albums, photos } from '../lib/photos'
+import Icon from './Icon.astro'
+const route = Astro.url.pathname
+const nav = [
+  ['Collections', '/#collections'],
+  ...(photos.some((p) => p.region || p.place) ? [['Places', '/places/']] : []),
+  ['About', '/about/'],
+  ['Contact', '/contact/'],
+]
+const current = (link: string) =>
+  link === route || (link === '/#collections' && route.startsWith('/gallery/'))
 ---
-<header class="site-header">
-  <a class="brand" href="/">{site.name}</a>
-  <nav aria-label="Main">
-    {site.albums.map((a) => (
-      <a href={`/gallery/${a.slug}/`} aria-current={path.startsWith(`/gallery/${a.slug}`) ? 'page' : undefined}>
-        {a.title}
-      </a>
-    ))}
-    <a href="/about/" aria-current={path.startsWith('/about') ? 'page' : undefined}>About</a>
+
+<header class="masthead" data-header>
+  <a class="brand" href="/" aria-label={profile.brand + ' home'}>
+    <Icon name="aperture" size={44} /><span>{profile.wordmark}<small>Photography</small></span>
+  </a>
+  <nav class="primary" aria-label="Main">
+    {
+      nav.map(([name, url]) => (
+        <a href={url} aria-current={current(url) ? 'page' : undefined}>
+          {name}
+        </a>
+      ))
+    }
   </nav>
+  <button
+    class="menu-trigger js-only"
+    aria-controls="navigation"
+    aria-expanded="false"
+    aria-label="Open menu">Menu <Icon name="menu" size={26} /></button
+  >
 </header>
+<dialog id="navigation" aria-label="Menu" data-lenis-prevent>
+  <button class="menu-close">Close <Icon name="close" /></button>
+  <nav aria-label="Mobile menu">
+    <a href="/">Home</a>
+    {
+      nav.map(([name, url], i) => (
+        <>
+          <a href={url}>{name}</a>
+          {i === 0 && (
+            <div>
+              {albums.map((a) => (
+                <a href={a.url}>{a.title}</a>
+              ))}
+            </div>
+          )}
+        </>
+      ))
+    }
+  </nav>
+  <a href={'mailto:' + profile.email}>{profile.email}</a>
+</dialog>

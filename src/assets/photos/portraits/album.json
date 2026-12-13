@@ -1,0 +1,12 @@
+{
+  "title": "Portraits",
+  "description": "People, up close.",
+  "order": 2,
+  "pictures": {
+    "01_Graduation2024.jpg": {
+      "title": "Graduation 2024",
+      "alt": "A graduate in a white dress looks to the side in a field of tall green grass.",
+      "sourceTitle": "Graduation2024"
+    }
+  }
+}

@@ -1,37 +1,78 @@
 ---
-import { Image, getImage } from 'astro:assets';
-import type { Photo } from '../lib/photos';
+import Print from './Print.astro'
+import Icon from './Icon.astro'
+import Modes from './Modes.astro'
+import Controls from './Controls.astro'
+import type { Album } from '../lib/photos'
 
 interface Props {
-  photos: Photo[];
+  album: Album
+  next: Album
 }
-const { photos } = Astro.props;
-
-// A larger version (max 2048px) opens when a thumbnail is clicked; originals are never published
-const items = await Promise.all(
-  photos.map(async (p) => ({
-    ...p,
-    large: await getImage({ src: p.src, width: Math.min(2048, p.src.width), format: 'webp' }),
-  })),
-);
+const { album, next } = Astro.props
+const frames = album.photos
 ---
-{items.length === 0 ? (
-  <p class="empty">No photos yet. Add .jpg files to this album's folder in <code>src/assets/photos/</code>.</p>
-) : (
-  <ul class="gallery">
-    {items.map((p, i) => (
-      <li>
-        <a href={p.large.src} target="_blank" rel="noopener">
-          <Image
-            src={p.src}
-            alt={p.alt}
-            widths={[400, 800, 1200]}
-            sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"
-            format="webp"
-            loading={i < 3 ? 'eager' : 'lazy'}
-          />
+
+<article class="album" data-switch data-mode="gallery">
+  <div class="section-head">
+    <div><h1>{album.title}</h1><p>{album.description}</p></div>
+    {frames.length > 0 && <Modes grid />}
+  </div>
+  {
+    frames.length > 0 ? (
+      <>
+        <div class="album-gallery js-only" data-gallery>
+          <div class="album-frames">
+            {frames.map((p, i) => (
+              <a
+                href={p.full}
+                data-open={p.id}
+                aria-label={'View ' + p.title + ' full screen'}
+                hidden={i !== 0}
+              >
+                <Print transition photo={p} priority={i === 0} sizes="(max-width: 1024px) 91vw, 80vw" />
+              </a>
+            ))}
+          </div>
+          <div class="album-caption">
+            <div aria-live="polite">
+              {frames.map((p, i) => (
+                <a href={p.full} data-open={p.id} hidden={i !== 0}>
+                  <Icon name="expand" size={19} />
+                  {p.title}
+                </a>
+              ))}
+            </div>
+            <Controls total={frames.length} />
+          </div>
+        </div>
+        <div class="contact-sheet" data-index>
+          {frames.map((p) => (
+            <a href={p.full} data-open={p.id}>
+              <Print transition photo={p} sizes="(max-width: 680px) 90vw, (max-width: 1100px) 44vw, 29vw" />
+              <span>{p.title}</span>
+            </a>
+          ))}
+        </div>
+      </>
+    ) : (
+      <div class="empty">
+        <Icon name="aperture" size={56} />
+        <h2>No photos yet.</h2>
+        <a href="/#collections" class="under">
+          Explore the other collections
         </a>
-      </li>
-    ))}
-  </ul>
-)}
+      </div>
+    )
+  }
+  <nav class="album-nav" aria-label="Collection navigation">
+    <a href="/gallery/"><Icon name="list" size={18} /> All collections</a>
+    {
+      next.key !== album.key && (
+        <a href={next.url}>
+          <span>Next collection</span> {next.title} <Icon name="next" size={17} />
+        </a>
+      )
+    }
+  </nav>
+</article>

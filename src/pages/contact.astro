@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import Print from '../components/Print.astro'
+import Icon from '../components/Icon.astro'
+import { profile, photos } from '../lib/photos'
+---
+
+<BaseLayout title="Contact" description={'Contact ' + profile.name + ' at ' + profile.email}>
+  <article class="contact">
+    <div>
+      <p class="eyebrow">Contact</p>
+      <h1>Get in <em>touch.</em></h1>
+      <p>For inquiries and permission to use a photograph, email {profile.name}.</p>
+      <div class="mail">
+        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>
+        <button aria-label="Copy email address" data-copy class="js-only"
+          ><Icon name="copy" size={20} /></button
+        >
+        <span role="status"></span>
+      </div>
+    </div>
+    {
+      photos.length > 0 && (
+        <a class="panorama" href={photos[0].full} data-open={photos[0].id}>
+          <Print photo={photos[0]} priority />
+        </a>
+      )
+    }
+  </article>
+</BaseLayout>

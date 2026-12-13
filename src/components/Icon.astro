@@ -1,0 +1,58 @@
+---
+interface Props {
+  name: keyof typeof drawings | 'aperture'
+  size?: number
+}
+const { name, size = 24 } = Astro.props
+const drawings = {
+  back: 'M15.2 4.8 8 12l7.2 7.2',
+  next: 'm8.8 4.8 7.2 7.2-7.2 7.2',
+  down: 'm5.5 9 6.5 6.5L18.5 9',
+  close: 'M5 5l14 14M19 5 5 19',
+  menu: 'M1 8h22M1 16h22',
+  expand: 'M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.75',
+  plus: 'M4 12h16M12 4v16',
+  minus: 'M4 12h16',
+  gallery: 'M6.8 5h10.4v14H6.8zM2 7v10M22 7v10',
+  index: 'M2.5 3.5h7v7h-7zM14.5 3.5h7v7h-7zM2.5 15h7v6h-7zM14.5 15h7v6h-7z',
+  list: 'M2.5 5.5h19M2.5 12h19M2.5 18.5h19',
+  copy: 'M8 8h12v13H8zM4 16V3h11',
+  pin: 'M19 10c0 5-7 11.5-7 11.5S5 15 5 10a7 7 0 1 1 14 0ZM14.6 10a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c7 6 7 14 0 20-7-6-7-14 0-20z',
+}
+---
+
+{
+  name === 'aperture' ? (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="currentColor"
+      class="aperture"
+    >
+      {Array.from({ length: 6 }, (_, i) => (
+        <path
+          d="M14 3.29A23 23 0 0 1 34.3 3.44L33.82 21.6L29.96 14.68Z"
+          transform={'rotate(' + 60 * i + ' 24 24)'}
+        />
+      ))}
+    </svg>
+  ) : (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.45"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    >
+      <path d={drawings[name]} />
+    </svg>
+  )
+}

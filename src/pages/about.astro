@@ -1,16 +1,32 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { site } from '../site.config';
+import BaseLayout from '../layouts/BaseLayout.astro'
+import Print from '../components/Print.astro'
+import { profile, photos } from '../lib/photos'
+const p = photos.find((p) => p.link.includes('street')) || photos[0]
 ---
-<BaseLayout title="About">
-  <section class="about">
-    <h1>About</h1>
-    <p>
-      Hi, I'm {site.author}. Write a few sentences here about what you photograph,
-      the gear you use, and what you're looking for (prints, commissions, collaborations).
-    </p>
-    {site.email && (
-      <p>Contact: <a href={`mailto:${site.email}`}>{site.email}</a></p>
-    )}
-  </section>
+
+<BaseLayout title="About" description={profile.bio} cover={p}>
+  <article class="essay">
+    <div>
+      <p class="eyebrow">About the photographer</p>
+      <h1>Hi, I’m <br /><em>{profile.name}.</em></h1>
+      <p class="story">{profile.bio}</p>
+      <a href="/contact/" class="under">Get in touch</a>
+    </div>
+    {
+      p && (
+        <figure>
+          <a href={p.full} data-open={p.id}>
+            <Print photo={p} priority sizes="(max-width: 850px) 92vw,48vw" />
+          </a>
+          <figcaption>
+            <a class="under" href={p.link}>
+              {p.title}
+            </a>{' '}
+            <span>{p.album}</span>
+          </figcaption>
+        </figure>
+      )
+    }
+  </article>
 </BaseLayout>

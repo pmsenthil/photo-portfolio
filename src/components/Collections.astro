@@ -1,0 +1,86 @@
+---
+import { albums, quantity } from '../lib/photos'
+import Icon from './Icon.astro'
+import Modes from './Modes.astro'
+import Print from './Print.astro'
+import Controls from './Controls.astro'
+const { index = false } = Astro.props
+const covers = albums.filter((a) => a.photos.length)
+---
+
+<section
+  id="collections"
+  aria-labelledby="collections-title"
+  data-switch
+  data-mode={index ? 'index' : 'gallery'}
+>
+  <div class="section-head">
+    <h2 id="collections-title">Collections</h2>
+    {covers.length > 0 && <Modes index={index} />}
+  </div>
+  {
+    covers.length > 0 && (
+      <div class="showroom js-only" data-gallery>
+        <div
+          class="stage"
+          tabindex="0"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Browse collections. Use the left and right keys, or drag. Press Enter to visit the selected collection."
+        >
+          <div class="prints" aria-hidden="true">
+            {covers.map((a, i) => (
+              <div class="plane" data-offset={i === 0 ? '0' : i === covers.length - 1 ? '-1' : String(i)}>
+                <Print photo={a.photos[0]} sizes="(max-width: 680px) 84vw, 56vw" decorative />
+              </div>
+            ))}
+          </div>
+          <canvas aria-hidden="true" />
+          <span class="sr">Drag or use arrow keys to change collections</span>
+        </div>
+        <div class="stage-caption">
+          <span class="gesture">{covers.length > 1 ? 'Drag to browse' : ''}</span>
+          <div aria-live="polite">
+            {covers.map((a, i) => (
+              <a class="chosen" href={a.url} hidden={i !== 0}>
+                <span>{a.title}</span>
+                <span class="under">View collection</span>
+              </a>
+            ))}
+          </div>
+          <Controls total={covers.length} label="collection" progress={false} />
+        </div>
+        <nav aria-label="Collections" class="category-links">
+          {albums.map((a, i) => (
+            <a href={a.url} data-cat={covers.indexOf(a)} aria-current={i === 0 ? 'true' : undefined}>
+              {a.title}
+            </a>
+          ))}
+        </nav>
+      </div>
+    )
+  }
+  <div class="register" data-index>
+    {
+      albums.map((a) => (
+        <a href={a.url} class="register-line">
+          {a.photos.length ? (
+            <Print transition photo={a.photos[0]} sizes="(max-width: 680px) 24vw, 155px" decorative />
+          ) : (
+            <span class="no-print">
+              <Icon name="aperture" size={32} />
+            </span>
+          )}
+          <>
+            <span class="line-title">{a.title}</span>
+            <span class="summary">{a.description}</span>
+          </>
+          <>
+            <span>{a.photos.length ? quantity(a.photos.length) : 'No photos yet'}</span>
+            <Icon name="next" size={18} />
+          </>
+        </a>
+      ))
+    }
+  </div>
+</section>

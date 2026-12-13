@@ -1,0 +1,230 @@
+@font-face {
+  font-family: News;
+  src: url(/fonts/newsreader-latin-standard-normal.woff2);
+}
+@font-face {
+  font-family: News;
+  src: url(/fonts/newsreader-latin-standard-italic.woff2);
+  font-style: italic;
+}
+@font-face {
+  font-family: Text;
+  src: url(/fonts/instrument-sans-latin-wght-normal.woff2);
+}
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.55 Text,
+    Arial,
+    sans-serif;
+  background: #0e0f0e;
+  color: #f6f4ed;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0 auto;
+  max-width: 1250px;
+  padding: 30px 5vw 80px;
+}
+header,
+.bar,
+.head,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+}
+header {
+  padding-block: 16px;
+}
+h1,
+h2 {
+  font:
+    410 2.4rem/1.1 News,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+h1 em {
+  color: #c9c4b7;
+}
+aside,
+#description,
+#empty,
+details p {
+  color: #c2c1bb;
+}
+aside {
+  border-bottom: 1px solid #ffffff30;
+  padding: 0 0 26px;
+}
+.bar {
+  padding-block: 32px;
+  justify-content: flex-start;
+}
+.bar label,
+.cover {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.bar label {
+  margin-right: auto;
+}
+select,
+input,
+textarea,
+button {
+  color: inherit;
+  border: 1px solid #ffffff47;
+  background: #1b1d1c;
+  padding: 10px 15px;
+  font: inherit;
+}
+select,
+input,
+textarea {
+  width: 100%;
+  border-radius: 0;
+}
+select {
+  width: auto;
+  max-width: 75vw;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: #e4e2d6;
+}
+a {
+  color: inherit;
+  text-underline-offset: 5px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  border-color: #e3dfd6;
+}
+button.primary {
+  background: #f5f0e5;
+  color: #101112;
+  font-weight: 550;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+main {
+  padding-top: 22px;
+}
+main h2 {
+  font-size: 3rem;
+  overflow-wrap: anywhere;
+}
+#description {
+  margin: 10px 0;
+}
+#photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 30px;
+  margin-top: 24px;
+}
+#photos button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+#photos img {
+  width: 100%;
+  aspect-ratio: 1.6;
+  object-fit: contain;
+  background: #151617;
+  margin-bottom: 12px;
+  display: block;
+}
+#photos span {
+  display: block;
+  color: #bdb9b1;
+  font-size: 0.92rem;
+}
+#photos button:hover span {
+  text-decoration: underline;
+}
+dialog {
+  background: #141514;
+  color: inherit;
+  border: 1px solid #ffffff30;
+  width: min(570px, 96%);
+  padding: clamp(18px, 4vw, 34px);
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #000b;
+}
+form h2 {
+  font-size: 2rem;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+label,
+details {
+  display: block;
+  margin: 18px 0;
+}
+input,
+textarea {
+  display: block;
+  margin-top: 5px;
+}
+#image {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  margin: 20px 0;
+}
+#status:not(:empty) {
+  position: fixed;
+  bottom: 14px;
+  background: #f4f1e7;
+  color: #171716;
+  padding: 14px 22px;
+  box-shadow: 0 10px 32px #0005;
+}
+#message {
+  color: #f2d1ac;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 660px) {
+  .bar label {
+    width: 100%;
+  }
+  h1 {
+    font-size: 2rem;
+  }
+  .head {
+    align-items: start;
+  }
+  .actions {
+    gap: 10px;
+  }
+  button {
+    padding: 10px;
+  }
+}
