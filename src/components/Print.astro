@@ -6,7 +6,6 @@ const {
   priority = false,
   class: cls = '',
   decorative = false,
-  transition = false,
 } = Astro.props
 ---
 
@@ -22,5 +21,5 @@ const {
   draggable="false"
   fetchpriority={priority ? 'high' : 'auto'}
   loading={eager || priority ? 'eager' : 'lazy'}
-  style={'--proof:url(' + p.blur + ')' + (transition ? ';view-transition-name:art-' + p.id : '')}
+  style={'--proof:url(' + p.blur + ')'}
 />

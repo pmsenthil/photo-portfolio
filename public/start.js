@@ -14,18 +14,3 @@ try {
     setTimeout(() => root.classList.remove('premiere'), 2100)
   }
 } catch {}
-// A superseded navigation can skip a native cross-document transition.
-for (const event of ['pageswap', 'pagereveal']) {
-  addEventListener(event, (e) => {
-    if (!e.viewTransition) return
-    e.viewTransition.ready.catch(() => {})
-    e.viewTransition.finished.catch(() => {})
-    if (root.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches)
-      e.viewTransition.skipTransition()
-  })
-}
-
-// New input takes priority over an in-progress page or photograph reveal.
-for (const event of ['pointerdown', 'keydown']) {
-  addEventListener(event, () => document.activeViewTransition?.skipTransition(), { capture: true })
-}

@@ -26,6 +26,7 @@ export function lightbox(modal) {
     img.style.setProperty('--y', dy + 'px')
   }
   function magnify(value) {
+    if (value) reveal?.cancel()
     zoom = value
     img.sizes = value ? '200vw' : '100vw'
     zoomButton.setAttribute('aria-pressed', String(value))
@@ -78,47 +79,59 @@ export function lightbox(modal) {
   }
   function step(dir) {
     if (all.length < 2) return
+    reveal?.cancel()
     index = wrap(index + dir, all.length)
     render(dir)
   }
-  let activeTransition
-  function change(fn, source) {
-    if (!document.startViewTransition || reduce.matches || !source || !source.isConnected) {
-      fn()
-      return
+  // Fit the actual photographic frame, excluding any letterboxing. The dialog's
+  // native focus trap opens and closes immediately, even during rapid input.
+  function openingTransform(source) {
+    if (reduce.matches || !source?.isConnected) return
+    const rect = source.getBoundingClientRect()
+    const p = all[index]
+    if (!rect.width || !rect.height) return
+    const fit = Math.min(innerWidth / p.width, innerHeight / p.height)
+    const scale = Math.min(rect.width / p.width, rect.height / p.height) / fit
+    const dx = rect.left + rect.width / 2 - innerWidth / 2
+    const dy = rect.top + rect.height / 2 - innerHeight / 2
+    return 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')'
+  }
+  let reveal
+  function open(source) {
+    const from = openingTransform(source)
+    modal.showModal()
+    render()
+    if (from) {
+      reveal = img.animate([{ transform: from }, { transform: 'none' }], {
+        duration: 540,
+        easing: 'cubic-bezier(.19,.82,.19,1)',
+      })
     }
-    const original = source.style.viewTransitionName
-    let dest, previous
-    source.style.viewTransitionName = 'print'
-    const vt = document.startViewTransition(() => {
-      source.style.viewTransitionName = original
-      fn()
-      dest = modal.open ? img : trigger?.querySelector('img')
-      if (dest) {
-        previous = dest.style.viewTransitionName
-        dest.style.viewTransitionName = 'print'
-      }
-    })
-    activeTransition = vt
-    const restore = () => {
-      if (activeTransition !== vt) return
-      if (dest) dest.style.viewTransitionName = previous
-      activeTransition = null
-    }
-    vt.ready.then(restore, restore)
-    vt.finished.catch(() => {})
   }
   function close() {
     if (!modal.open) return
+    reveal?.cancel()
     details(false)
     magnify(false)
+    modal.close()
+    trigger?.focus({ preventScroll: true })
     const back = trigger?.dataset.open === all[index].id && trigger?.querySelector('img')
-    change(
-      () => {
-        modal.close()
-        trigger?.focus({ preventScroll: true })
-      },
-      back ? img : null,
+    const to = openingTransform(back)
+    if (!to || !img.complete || !img.naturalWidth) return
+    // A temporary, non-interactive image moves back to the index, leaving
+    // the underlying controls available throughout the animation.
+    const returning = new Image()
+    returning.alt = ''
+    returning.src = img.currentSrc
+    returning.className = 'returning-print'
+    document.body.append(returning)
+    const animation = returning.animate([{ transform: 'none' }, { transform: to, opacity: 0 }], {
+      duration: 430,
+      easing: 'cubic-bezier(.19,.82,.19,1)',
+    })
+    animation.finished.then(
+      () => returning.remove(),
+      () => returning.remove(),
     )
   }
   for (const el of $$('[data-open]')) {
@@ -129,10 +142,7 @@ export function lightbox(modal) {
       event.preventDefault()
       index = found
       trigger = el
-      change(() => {
-        modal.showModal()
-        render()
-      }, el.querySelector('img'))
+      open(el.querySelector('img'))
     })
   }
   get('[data-close]').onclick = close

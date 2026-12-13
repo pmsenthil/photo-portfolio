@@ -82,10 +82,21 @@ for (const root of $$('[data-switch]')) {
   for (const b of buttons)
     b.onclick = () => {
       if (root.dataset.mode === b.dataset.mode) return
-      const update = () => select(b.dataset.mode)
-      if (document.startViewTransition && !reduce.matches)
-        document.startViewTransition(update).ready.catch(() => {})
-      else update()
+      // Change the interactive DOM synchronously. Animate only the incoming
+      // photographs, so the next click can open one immediately.
+      select(b.dataset.mode)
+      if (reduce.matches) return
+      const panel = root.querySelector('[data-' + b.dataset.mode + ']')
+      const items = b.dataset.mode === 'index' ? [...panel.children].slice(0, 12) : [panel]
+      items.forEach((item, i) =>
+        item.animate(
+          [
+            { opacity: 0, clipPath: 'inset(0 0 9% 0)' },
+            { opacity: 1, clipPath: 'inset(0)' },
+          ],
+          { fill: 'backwards', duration: 480, delay: i * 28, easing: 'cubic-bezier(.19,.82,.19,1)' },
+        ),
+      )
     }
 }
 function deck(root, frames, labels, stage) {

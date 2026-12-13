@@ -65,7 +65,7 @@ const covers = albums.filter((a) => a.photos.length)
       albums.map((a) => (
         <a href={a.url} class="register-line">
           {a.photos.length ? (
-            <Print transition photo={a.photos[0]} sizes="(max-width: 680px) 24vw, 155px" decorative />
+            <Print photo={a.photos[0]} sizes="(max-width: 680px) 24vw, 155px" decorative />
           ) : (
             <span class="no-print">
               <Icon name="aperture" size={32} />
