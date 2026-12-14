@@ -87,6 +87,43 @@ assert.equal(await published(), before)
 assert.match(await preview(), /\/studio\/preview\/gallery\/photo-journal\//)
 assert.match(await preview('/gallery/photo-journal/'), /Dusk/)
 console.log('Private photo uploads, revisions, previews and draft isolation passed.')
+// The web editor prepares one set of web copies per original, in selection order.
+// Replay a lost response, skip an unreadable file, and choose the last photo as cover.
+const batchFields = {
+  ...fields,
+  title: 'Pines',
+  version: state.version,
+  uploadRef: crypto.randomUUID(),
+}
+form.set('fields', JSON.stringify(batchFields))
+const first = await post('upload', form)
+assert.equal(first.added.title, 'Pines')
+assert.ok(!first.library && first.version !== batchFields.version)
+const replay = await post('upload', form)
+assert.equal(replay.version, first.version)
+assert.equal(replay.library.albums.at(-1).photos.length, 2)
+const bad = new FormData()
+bad.set(
+  'fields',
+  JSON.stringify({ ...batchFields, uploadRef: crypto.randomUUID(), version: first.version }),
+)
+bad.append('print', new Blob(['broken'], { type: 'image/jpeg' }), 'print.jpg')
+await post('upload', bad, 400)
+const lastFields = { ...batchFields, uploadRef: crypto.randomUUID(), title: 'Sunrise', cover: true }
+form.set('fields', JSON.stringify(lastFields))
+await post('upload', form, 409)
+form.set('fields', JSON.stringify({ ...lastFields, version: first.version }))
+const last = await post('upload', form)
+state = await (await get(api + 'library', true)).json()
+assert.equal(state.version, last.version)
+assert.deepEqual(
+  state.library.albums.at(-1).photos.map((p) => p.title),
+  ['Sunrise', 'Dusk', 'Pines'],
+)
+assert.equal((await get(last.added.full)).status, 404)
+assert.match(await preview('/gallery/photo-journal/'), /Sunrise/)
+assert.equal(await published(), before)
+console.log('Multiple uploads, safe retry, per-file errors, album cover and order passed.')
 await save({
   action: 'picture',
   key: 'photo-journal',
@@ -104,6 +141,8 @@ assert.ok(!state.draft && state.canRestore)
 assert.match(await published(), /Jay_test/)
 assert.doesNotMatch(await published(), /<script>draft<\/script>/)
 assert.match(await published('/gallery/photo-journal/'), /Jay_test/)
+assert.match(await published('/gallery/photo-journal/'), /Sunrise/)
+assert.match(await published('/gallery/photo-journal/'), /Pines/)
 assert.match(await published('/places/'), /Jay_test/)
 assert.match(await published('/about/'), /Test only\./)
 assert.equal((await get('/gallery/photo-journal')).status, 308)

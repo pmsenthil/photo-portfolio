@@ -483,6 +483,74 @@ fieldset {
   margin: 13px 0;
   display: block;
 }
+dialog.batch {
+  width: min(686px, 95%);
+  padding-bottom: 0;
+}
+#batch-summary {
+  font-size: 1.06rem;
+  overflow-wrap: anywhere;
+  margin-bottom: 3px;
+}
+#batch-list {
+  margin-top: 20px;
+}
+.upload-row {
+  display: grid;
+  grid-template-columns: clamp(72px, 22vw, 134px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.upload-row canvas {
+  width: 100%;
+  height: auto;
+  background: #1b1e1b;
+}
+.upload-row input[type='text'] {
+  padding: 8px 10px;
+  margin: 0;
+}
+.upload-row .check,
+.upload-row .text {
+  font-size: 0.9rem;
+  margin: 0;
+  gap: 7px;
+  align-items: center;
+}
+.upload-row .check {
+  min-height: 44px;
+}
+.upload-row small {
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+}
+.upload-row .issue {
+  color: #ffd5ac;
+}
+.batch .save-area {
+  position: sticky;
+  bottom: 0;
+  padding: 13px 0 20px;
+  border-top: 1px solid var(--line);
+  background: #131512;
+}
+.batch .large {
+  margin-top: 0;
+}
+.batch #feedback:not(:empty) {
+  margin: 0 0 10px;
+}
+#progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 3px 0 10px;
+  accent-color: var(--paper);
+}
+#toast {
+  pointer-events: none;
+}
 details {
   margin-top: 20px;
 }

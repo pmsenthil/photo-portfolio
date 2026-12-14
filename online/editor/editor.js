@@ -3,11 +3,16 @@ const byId = (id) => document.getElementById(id)
 const editor = byId('dialog'),
   form = byId('edit'),
   signin = byId('signin'),
-  photo = byId('photo')
+  photo = byId('photo'),
+  single = byId('picture-fields'),
+  batch = byId('batch-fields'),
+  submit = byId('save')
 let state,
   active,
   current,
   action,
+  queue = [],
+  batchSaved = 0,
   saving = false,
   objectURL,
   toastTimer
@@ -23,6 +28,14 @@ function clearPreview() {
   byId('image').removeAttribute('src')
   byId('image').hidden = true
   photo.value = ''
+  queue = []
+  batchSaved = 0
+  byId('batch-list').replaceChildren()
+  batch.hidden = batch.disabled = true
+  editor.classList.remove('batch')
+  byId('progress').hidden = true
+  byId('cancel').textContent = 'Cancel'
+  submit.disabled = false
 }
 function lock(message = '') {
   if (editor.open) editor.close()
@@ -57,11 +70,16 @@ async function request(path, data) {
     response = await fetch('/studio/api/' + path, options)
     result = await response.json()
   } catch {
-    throw Error('Studio could not connect. Check your connection and reload to see the latest draft.')
+    throw Error(
+      path === 'upload' && queue.length
+        ? 'Could not confirm this upload.'
+        : 'Studio could not connect. Check your connection and reload to see the latest draft.',
+    )
   }
   if (response.status === 401 && path !== 'login')
     lock(path === 'library' ? '' : 'Please sign in again to continue.')
-  if (!response.ok) throw Error(result.error || 'Please try again.')
+  if (!response.ok)
+    throw Object.assign(Error(result.error || 'Please try again.'), { status: response.status })
   return result
 }
 function element(tag, text, cls) {
@@ -107,7 +125,7 @@ function render(result, target) {
     (active.hidden ? 'Album hidden · ' : '') +
     (count
       ? count + (count === 1 ? ' photograph' : ' photographs') + ' · Select a photograph to edit it.'
-      : 'Choose Add photograph to start this album.')
+      : 'Choose Add photos to start this album.')
   byId('grid').replaceChildren(
     ...active.photos.map((p) => {
       const button = element('button')
@@ -123,7 +141,7 @@ function render(result, target) {
   )
 }
 const forms = {
-  upload: ['Add photograph', 'picture'],
+  upload: ['Add photos', 'picture'],
   picture: ['Edit photograph', 'picture'],
   create: ['New album', 'album'],
   album: ['Edit album', 'album'],
@@ -173,6 +191,7 @@ function openForm(kind, record = {}) {
   }
   byId('picker').hidden = kind !== 'upload'
   byId('hide-photo').hidden = kind === 'upload'
+  if (kind === 'upload') single.hidden = single.disabled = true
   photo.required = kind === 'upload'
   if (record.src) {
     byId('image').src = record.src
@@ -186,44 +205,38 @@ function problem(text) {
   byId('feedback').textContent = text
   byId('save').scrollIntoView({ block: 'nearest' })
 }
-photo.onchange = async () => {
-  const file = photo.files[0]
-  if (objectURL) URL.revokeObjectURL(objectURL)
-  const preview = byId('image')
-  preview.hidden = true
-  byId('feedback').textContent = ''
-  if (!file) return
-  if (file.size > 80 * 1024 * 1024) {
-    photo.value = ''
-    return problem('Choose a photograph under 80 MB.')
-  }
-  objectURL = URL.createObjectURL(file)
-  preview.src = objectURL
-  const title = byId('picture-fields').querySelector('[name=title]')
-  if (!title.value || title.value === title.dataset.auto) {
-    const raw = file.name
+function photoTitle(file) {
+  return (
+    file.name
       .replace(/\.[^.]+$/, '')
       .replace(/^\d+[-_ ]+/, '')
       .replace(/[_-]+/g, ' ')
       .trim()
-      .slice(0, 100)
-    title.value = title.dataset.auto = raw
-  }
+      .slice(0, 100) || 'Untitled'
+  )
+}
+async function loadPhoto(file, image, url) {
+  if (file.size > 80 * 1024 * 1024) throw Error('This file exceeds 80 MB. Choose a smaller copy.')
+  image.src = url
   try {
-    await preview.decode()
-    preview.hidden = false
+    await image.decode()
   } catch {
-    if (photo.files[0] === file)
-      problem('Your browser could not read this file. Please export it as JPG and try again.')
+    throw Error('This file could not be read. Try exporting it as a JPG.')
   }
 }
-async function webCopies(fields) {
-  const img = byId('image')
+async function withPhoto(file, use) {
+  const image = new Image()
+  const url = URL.createObjectURL(file)
   try {
-    await img.decode()
-  } catch {
-    throw Error('Select a JPG, PNG, WebP or AVIF photograph that your browser can display.')
+    await loadPhoto(file, image, url)
+    return await use(image)
+  } finally {
+    image.removeAttribute('src')
+    URL.revokeObjectURL(url)
   }
+}
+async function webCopies(fields, img) {
+  await img.decode()
   const w = img.naturalWidth,
     h = img.naturalHeight
   if (!w || !h) throw Error('Choose a readable photograph.')
@@ -234,7 +247,6 @@ async function webCopies(fields) {
   const full = Math.max(1, Math.floor(w * scale))
   const sizes = [480, 960, 1600].filter((n) => n < full * 0.93).concat(full)
   for (const width of sizes) {
-    if (photo.files.length !== 1) throw Error('Select a photograph again.')
     canvas.width = width
     canvas.height = Math.max(1, Math.min(3000, Math.round((width * h) / w)))
     const ctx = canvas.getContext('2d', { alpha: false })
@@ -254,6 +266,199 @@ async function webCopies(fields) {
   canvas.width = canvas.height = 1
   return body
 }
+// Keep a small thumbnail for each selection. Only decode one original at a time.
+function batchRow(file) {
+  const row = element('div', '', 'upload-row')
+  const thumbnail = element('canvas')
+  thumbnail.width = 256
+  thumbnail.height = 192
+  thumbnail.setAttribute('aria-hidden', 'true')
+  const info = element('div')
+  const title = element('input')
+  title.type = 'text'
+  title.value = photoTitle(file)
+  title.required = true
+  title.maxLength = 100
+  title.setAttribute('aria-label', 'Title for ' + file.name)
+  const controls = element('div', '', 'group')
+  const label = element('label', '', 'check')
+  const cover = element('input')
+  cover.type = 'checkbox'
+  cover.setAttribute('aria-label', 'Use ' + file.name + ' as cover')
+  label.append(cover, 'Cover')
+  const remove = element('button', 'Remove', 'text')
+  remove.type = 'button'
+  remove.setAttribute('aria-label', 'Remove ' + file.name)
+  controls.append(label, remove)
+  const issue = element('small', '', 'issue')
+  info.append(title, controls, element('small', file.name), issue)
+  row.append(thumbnail, info)
+  const item = { file, row, title, cover, thumbnail, issue, ref: crypto.randomUUID() }
+  cover.onchange = () => {
+    if (cover.checked) for (const other of queue) if (other !== item) other.cover.checked = false
+  }
+  remove.onclick = () => {
+    const i = queue.indexOf(item)
+    queue.splice(i, 1)
+    row.remove()
+    if (!queue.length) {
+      if (batchSaved) return editor.close()
+      clearPreview()
+      byId('picker').hidden = false
+      photo.required = true
+      byId('feedback').textContent = ''
+      submit.textContent = 'Save draft'
+      photo.focus()
+      return
+    }
+    updateBatch()
+    queue[Math.min(i, queue.length - 1)].title.focus({ preventScroll: true })
+  }
+  return item
+}
+function countPhotos(n) {
+  return n + (n === 1 ? ' photo' : ' photos')
+}
+function updateBatch() {
+  const count = countPhotos(queue.length)
+  byId('batch-summary').textContent = count + ' for ' + active.title
+  submit.textContent = queue.some((item) => item.failed)
+    ? 'Retry ' + count
+    : 'Save ' + count + ' to draft'
+}
+async function thumbnails(selected) {
+  for (const item of [...selected]) {
+    if (queue !== selected || saving) break
+    if (!item.row.isConnected) continue
+    try {
+      await withPhoto(item.file, (img) => {
+        const canvas = item.thumbnail
+        const scale = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight)
+        const w = img.naturalWidth * scale,
+          h = img.naturalHeight * scale
+        canvas.getContext('2d')?.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h)
+      })
+    } catch (err) {
+      if (!saving) item.issue.textContent = err.message
+    }
+  }
+}
+photo.onchange = async () => {
+  const files = Array.from(photo.files)
+  if (objectURL) URL.revokeObjectURL(objectURL)
+  objectURL = null
+  byId('feedback').textContent = ''
+  const preview = byId('image')
+  preview.hidden = true
+  preview.removeAttribute('src')
+  single.disabled = single.hidden = files.length !== 1
+  if (!files.length) return
+  if (files.length > 1) {
+    photo.required = false
+    photo.value = ''
+    byId('picker').hidden = true
+    queue = files.map(batchRow)
+    byId('batch-list').replaceChildren(...queue.map((item) => item.row))
+    batch.disabled = batch.hidden = false
+    editor.classList.add('batch')
+    updateBatch()
+    editor.scrollTop = 0
+    return thumbnails(queue)
+  }
+  const file = files[0]
+  const title = single.querySelector('[name=title]')
+  title.value = photoTitle(file)
+  submit.disabled = true
+  objectURL = URL.createObjectURL(file)
+  try {
+    await loadPhoto(file, preview, objectURL)
+    if (photo.files[0] === file) preview.hidden = false
+  } catch (err) {
+    if (photo.files[0] === file) {
+      photo.value = ''
+      single.disabled = single.hidden = true
+      problem(err.message)
+    }
+  } finally {
+    if (!photo.files.length || photo.files[0] === file) submit.disabled = false
+  }
+}
+
+async function saveBatch() {
+  const selected = queue
+  const total = selected.length
+  const progress = byId('progress')
+  const cancel = byId('cancel')
+  const albumKey = active.key
+  let stopped = ''
+  saving = true
+  batch.disabled = submit.disabled = cancel.disabled = true
+  progress.max = total
+  progress.value = 0
+  progress.hidden = false
+  submit.textContent = 'Saving…'
+  try {
+    for (const [i, item] of selected.entries()) {
+      byId('feedback').textContent = 'Saving ' + (i + 1) + ' of ' + total + ' · ' + item.file.name
+      item.issue.textContent = ''
+      const fields = {
+        action: 'upload',
+        key: albumKey,
+        version: state.version,
+        uploadRef: item.ref,
+        title: item.title.value.trim() || photoTitle(item.file),
+        cover: item.cover.checked,
+      }
+      let sent = false
+      try {
+        const data = await withPhoto(item.file, (img) => webCopies(fields, img))
+        sent = true
+        const result = await request('upload', data)
+        // Use the latest revision for the next file. Only the new photo needs to travel back.
+        if (result.library) state = result
+        else {
+          const album = state.library.albums.find((a) => a.key === albumKey)
+          if (fields.cover) album.photos.unshift(result.added)
+          else album.photos.push(result.added)
+          state.version = result.version
+          state.draft = true
+        }
+        item.saved = true
+        item.row.remove()
+        batchSaved++
+      } catch (err) {
+        if (!state || queue !== selected) return
+        item.failed = true
+        item.issue.textContent = err.message
+        // A bad image is local to one row. Pause on a lost connection or a conflicting draft.
+        if (sent && ![400, 413, 415, 422].includes(err.status)) {
+          stopped = err.status === 409 ? err.message : 'Upload paused. Check your connection and retry.'
+          break
+        }
+      }
+      progress.value = i + 1
+    }
+    render(state, albumKey)
+    queue = selected.filter((item) => !item.saved)
+    if (!queue.length) {
+      editor.close()
+      note(countPhotos(batchSaved) + ' saved to your draft.')
+    } else {
+      if (batchSaved) cancel.textContent = 'Done'
+      byId('feedback').textContent =
+        (batchSaved ? countPhotos(batchSaved) + ' saved to your draft. ' : '') +
+        (stopped || 'Retry or remove the remaining files.')
+      updateBatch()
+      editor.scrollTop = 0
+    }
+  } finally {
+    saving = false
+    cancel.disabled = submit.disabled = false
+    batch.disabled = batch.hidden
+    progress.hidden = true
+  }
+}
+
 byId('mobile').onchange = (e) => render(state, e.target.value)
 for (const name of Object.keys(forms))
   if (byId(name))
@@ -270,7 +475,9 @@ editor.onclose = () => {
 form.onsubmit = async (event) => {
   event.preventDefault()
   if (saving || !state) return
+  if (queue.length) return saveBatch()
   saving = true
+  photo.disabled = true
   const fields = {
     ...Object.fromEntries(new FormData(form)),
     action,
@@ -281,13 +488,12 @@ form.onsubmit = async (event) => {
   for (const prop of ['cover', 'hidden']) fields[prop] = fields[prop] === 'on'
   for (const b of form.querySelectorAll('button')) b.disabled = true
   const kind = action
-  const submit = byId('save')
   submit.textContent = busyText
   byId('feedback').textContent = ''
   try {
     const route = kind === 'upload' ? kind : forms[kind][1] ? 'save' : kind
     if (kind === 'upload') problem('Preparing web copies on this device…')
-    const payload = kind === 'upload' ? await webCopies(fields) : fields
+    const payload = kind === 'upload' ? await webCopies(fields, byId('image')) : fields
     problem(
       route === 'upload'
         ? 'Uploading photograph…'
@@ -310,6 +516,7 @@ form.onsubmit = async (event) => {
     if (editor.open) problem(err.message)
   } finally {
     saving = false
+    photo.disabled = false
     submit.textContent = forms[kind][3] || 'Save draft'
     for (const b of form.querySelectorAll('button')) b.disabled = false
   }

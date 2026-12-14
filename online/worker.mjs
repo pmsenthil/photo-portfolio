@@ -112,7 +112,7 @@ export class Portfolio extends DurableObject {
       return json({ signedIn: false }, 200, { 'Set-Cookie': this.access.logout(url, session) })
     if (!session) reject('Sign in to edit the portfolio.', 401)
     if (action === 'library') return json(this.state())
-    let data, upload
+    let data, upload, ref
     if (action === 'upload') {
       checkSize(request, 13000000)
       const form = await request.formData()
@@ -122,6 +122,20 @@ export class Portfolio extends DurableObject {
         reject('Check the photograph and try again.')
       }
       if (data?.action !== 'upload') reject('Invalid upload.')
+      // A batch is sent one image per request. If the connection was lost after
+      // committing a file, its exact retry can recover the draft without a duplicate.
+      if (data.uploadRef !== undefined) {
+        ref = data.uploadRef
+        if (typeof ref !== 'string' || !/^[a-f0-9-]{36}$/.test(ref)) reject('Invalid photo reference.')
+        const receipt = this.read('last-upload')
+        if (
+          receipt?.ref === ref &&
+          receipt.key === data.key &&
+          receipt.from === data.version &&
+          receipt.to === this.current().version
+        )
+          return json(this.state(data.key))
+      }
       upload = await parseUpload(form)
     } else data = await body(request)
     const snapshot = this.version(data.version)
@@ -138,7 +152,10 @@ export class Portfolio extends DurableObject {
               file.bytes,
             )
         this.write('draft', snapshot)
+        if (ref)
+          this.write('last-upload', { ref, key: active, from: data.version, to: snapshot.version })
       })
+      if (ref) return json({ version: snapshot.version, added: upload.photo })
       return json(this.state(active))
     }
     if (action === 'discard') {

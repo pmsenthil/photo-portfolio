@@ -100,7 +100,7 @@
               </div>
               <div class="group">
                 <button id="album">Edit album</button>
-                <button id="upload" class="primary">＋ Add photograph</button>
+                <button id="upload" class="primary">＋ Add photos</button>
               </div>
             </div>
             <p id="summary"></p>
@@ -132,19 +132,27 @@
           <label>Contact email<input name="email" type="email" maxlength="240" required /></label>
           <label>Opening line<input name="tagline" maxlength="140" required /></label>
         </fieldset>
-        <fieldset id="picture-fields">
-          <label id="picker"
-            >Select a photograph
-            <input
-              type="file"
-              id="photo"
-              accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
-            />
-            <small
-              >Choose a JPG, PNG, WebP, AVIF or a supported phone photo under 80 MB. Only web copies
-              leave your device.</small
-            ></label
+        <label id="picker" hidden>
+          Choose one or more photos
+          <input
+            type="file"
+            id="photo"
+            multiple
+            accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+          />
+          <small
+            >JPG, PNG, WebP, AVIF or a supported phone photo, up to 80 MB each. Only web copies leave
+            your device.</small
           >
+        </label>
+        <fieldset id="batch-fields" hidden disabled>
+          <p id="batch-summary"></p>
+          <small
+            >Check the titles or choose a cover. You can edit each photo’s details after saving.</small
+          >
+          <div id="batch-list"></div>
+        </fieldset>
+        <fieldset id="picture-fields">
           <img id="image" alt="" hidden />
           <label>Photograph title<input name="title" maxlength="100" required /></label>
           <label>Caption<textarea name="caption" rows="2" maxlength="600"></textarea></label>
@@ -176,8 +184,11 @@
           </details>
         </fieldset>
         <p id="confirm"></p>
-        <p id="feedback" role="status"></p>
-        <button type="submit" class="primary large" id="save">Save draft</button>
+        <div class="save-area">
+          <progress id="progress" aria-label="Upload progress" hidden></progress>
+          <p id="feedback" role="status"></p>
+          <button type="submit" class="primary large" id="save">Save draft</button>
+        </div>
       </form>
     </dialog>
     <div id="toast" role="status"></div>
