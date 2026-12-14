@@ -144,11 +144,13 @@ await save({
   tagline: 'Testing',
   facebook: 'facebook.com/test.page',
   instagram: '@test_photos',
+  youtube: '@test_channel',
 })
 assert.equal(state.library.profile.instagram, 'https://www.instagram.com/test_photos/')
 assert.match(await preview('/about/'), /Test only\./)
 assert.match(await preview('/contact/'), /href="https:\/\/www\.facebook\.com\/test\.page"[^>]*aria-label="Facebook"/)
 assert.match(await preview('/'), /href="https:\/\/www\.instagram\.com\/test_photos\/"/)
+assert.match(await preview('/'), /href="https:\/\/www\.youtube\.com\/@test_channel"[^>]*aria-label="YouTube"/)
 assert.doesNotMatch(await published('/contact/'), /aria-label="Instagram"/)
 assert.doesNotMatch(await published('/about/'), /Test only\./)
 await post('publish', { version: state.version })

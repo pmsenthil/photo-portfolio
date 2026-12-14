@@ -16,6 +16,12 @@ test('Social links accept page links and usernames and store a clean https addre
   assert.equal(ig('@pmsenthil_photography'), 'https://www.instagram.com/pmsenthil_photography/')
   assert.equal(ig('pmsenthil'), 'https://www.instagram.com/pmsenthil/')
   assert.equal(ig('https://instagram.com/pmsenthil?igsh=abc123'), 'https://www.instagram.com/pmsenthil')
+  const yt = (v) => socialLink('youtube', v)
+  assert.equal(yt('@pmsenthilphotography'), 'https://www.youtube.com/@pmsenthilphotography')
+  assert.equal(yt('youtube.com/@pmsenthil?si=xyz'), 'https://www.youtube.com/@pmsenthil')
+  assert.equal(yt('https://m.youtube.com/channel/UC123abc'), 'https://www.youtube.com/channel/UC123abc')
+  assert.throws(() => yt('https://youtu.be.evil.example/x'), /Check the YouTube link/)
+  assert.throws(() => yt('https://www.instagram.com/x'), /Check the YouTube link/)
 })
 
 test('Social links reject other websites, scripts and malformed addresses', () => {
@@ -40,7 +46,8 @@ test('Edit profile saves, changes and clears social links without touching other
     library: { profile: { name: 'PM', email: 'a@b.co', bio: 'Bio', tagline: 'Hi' }, albums: [] },
   }
   const base = { action: 'profile', email: 'a@b.co', bio: 'Bio', tagline: 'Hi' }
-  applyChange(snapshot, { ...base, facebook: 'facebook.com/pm', instagram: '@pm' })
+  applyChange(snapshot, { ...base, facebook: 'facebook.com/pm', instagram: '@pm', youtube: '@pmvideo' })
+  assert.equal(snapshot.library.profile.youtube, 'https://www.youtube.com/@pmvideo')
   assert.equal(snapshot.library.profile.facebook, 'https://www.facebook.com/pm')
   assert.equal(snapshot.library.profile.instagram, 'https://www.instagram.com/pm/')
   assert.equal(snapshot.library.profile.name, 'PM')

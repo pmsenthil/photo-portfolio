@@ -26,6 +26,7 @@ const caption = (data) => {
 const networks = {
   facebook: { label: 'Facebook', hosts: ['facebook.com', 'fb.com'], home: 'https://www.facebook.com/' },
   instagram: { label: 'Instagram', hosts: ['instagram.com'], home: 'https://www.instagram.com/' },
+  youtube: { label: 'YouTube', hosts: ['youtube.com'], home: 'https://www.youtube.com/@' },
 }
 export function socialLink(network, value) {
   const { label, hosts, home } = networks[network]
@@ -49,8 +50,8 @@ export function socialLink(network, value) {
   url.protocol = 'https:'
   url.hostname = network === 'facebook' && host === 'fb.com' ? 'www.facebook.com' : 'www.' + host
   url.hash = ''
-  // Instagram share links add tracking codes. Facebook needs ?id= for some pages.
-  if (network === 'instagram') url.search = ''
+  // Instagram and YouTube share links add tracking codes. Facebook needs ?id= for some pages.
+  if (network !== 'facebook') url.search = ''
   return url.href
 }
 const slug = (value) =>
