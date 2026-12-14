@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
 import Icon from '../components/Icon.astro'
+import Social from '../components/Social.astro'
 import { exhibition } from '../lib/photos'
 const { profile, photos } = exhibition(Astro.locals)
 ---
@@ -19,6 +20,7 @@ const { profile, photos } = exhibition(Astro.locals)
         >
         <span role="status"></span>
       </div>
+      <Social profile={profile} size={24} class="follow" />
     </div>
     {
       photos.length > 0 && (

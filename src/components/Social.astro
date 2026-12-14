@@ -1,0 +1,29 @@
+---
+// Facebook and Instagram icons. Each icon appears only when its link is set in
+// Studio → Edit profile. Links are checked on the server before they are saved.
+import Icon from './Icon.astro'
+interface Props {
+  profile: { email: string; facebook?: string; instagram?: string }
+  size?: number
+  class?: string
+}
+const { profile, size = 20, class: className } = Astro.props
+const links = (
+  [
+    ['facebook', 'Facebook'],
+    ['instagram', 'Instagram'],
+  ] as const
+).filter(([key]) => typeof profile[key] === 'string' && profile[key]!.startsWith('https://'))
+---
+
+{
+  links.length > 0 && (
+    <span class:list={['social', className]}>
+      {links.map(([key, label]) => (
+        <a href={profile[key]} target="_blank" rel="noopener noreferrer me" aria-label={label} title={label}>
+          <Icon name={key} size={size} />
+        </a>
+      ))}
+    </span>
+  )
+}

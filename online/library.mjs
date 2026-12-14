@@ -20,6 +20,39 @@ const caption = (data) => {
     region: field(data.region, 70),
   }
 }
+// Social links accept a full link, a link without https://, or a bare username.
+// Only https links on the network's own domain are stored, so a profile can
+// never point visitors to another site or run script from a link.
+const networks = {
+  facebook: { label: 'Facebook', hosts: ['facebook.com', 'fb.com'], home: 'https://www.facebook.com/' },
+  instagram: { label: 'Instagram', hosts: ['instagram.com'], home: 'https://www.instagram.com/' },
+}
+export function socialLink(network, value) {
+  const { label, hosts, home } = networks[network]
+  let v = field(value, 200)
+  if (!v) return ''
+  const problem = () =>
+    reject('Check the ' + label + ' link. Paste the page address or just the username.')
+  if (/^@?[a-z0-9._-]{1,80}$/i.test(v)) {
+    if (/^@?[.]|[.]$/.test(v)) problem()
+    v = home + v.replace(/^@/, '') + (network === 'instagram' ? '/' : '')
+  } else if (!/^https?:\/\//i.test(v)) v = 'https://' + v
+  let url
+  try {
+    url = new URL(v)
+  } catch {
+    problem()
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|m|web)\./, '')
+  if (!hosts.includes(host) || url.username || url.password || url.port || url.pathname.length < 2)
+    problem()
+  url.protocol = 'https:'
+  url.hostname = network === 'facebook' && host === 'fb.com' ? 'www.facebook.com' : 'www.' + host
+  url.hash = ''
+  // Instagram share links add tracking codes. Facebook needs ?id= for some pages.
+  if (network === 'instagram') url.search = ''
+  return url.href
+}
 const slug = (value) =>
   value
     .normalize('NFKD')
@@ -107,6 +140,11 @@ export function applyChange(snapshot, data, image) {
       bio: field(data.bio, 2200, true),
       tagline: field(data.tagline, 140, true),
     })
+    for (const network of Object.keys(networks)) {
+      const link = socialLink(network, data[network])
+      if (link) library.profile[network] = link
+      else delete library.profile[network]
+    }
     return
   }
   if (data.action === 'create') {

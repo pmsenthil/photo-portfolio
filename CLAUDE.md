@@ -74,7 +74,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 16 node:test tests: built pages, images, links, Studio logic
+npm test             # 19 node:test tests: built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -101,3 +101,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 
 - 2026-12-12 to 2026-12-14 (Codex): Astro exhibition, online Studio, multi-photo uploads, Safari JPEG handling, drag-and-drop ordering, removal and restore, album arranging and deletion with recovery.
 - 2026-12-14 (Claude): Took over the project. Verified that check, build, 16 unit tests, the online build and the full online Studio test all pass, and that commit `a411541` is live. Added this file.
+- 2026-12-14 (Claude): Studio → Edit profile gained optional Facebook and Instagram fields (`profile.facebook`, `profile.instagram`; normalized to https links on the network's own domain by `socialLink()` in `online/library.mjs`). `src/components/Social.astro` shows icon-only links in the footer, mobile menu and Contact page, hidden when empty. Older snapshots without these fields render unchanged.

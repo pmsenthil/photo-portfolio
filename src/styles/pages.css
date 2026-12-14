@@ -73,6 +73,9 @@
   font-size: 0.88rem;
   color: var(--muted);
 }
+.follow {
+  margin-top: 18px;
+}
 .panorama {
   height: clamp(165px, 28svh, 420px);
   overflow: hidden;

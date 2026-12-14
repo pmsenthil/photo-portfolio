@@ -1,6 +1,7 @@
 ---
 import { exhibition } from '../lib/photos'
 import Icon from './Icon.astro'
+import Social from './Social.astro'
 const { profile, albums, photos } = exhibition(Astro.locals)
 const route = Astro.url.pathname
 const nav = [
@@ -52,5 +53,8 @@ const current = (link: string) =>
       ))
     }
   </nav>
-  <a href={'mailto:' + profile.email}>{profile.email}</a>
+  <div class="reach">
+    <a href={'mailto:' + profile.email}>{profile.email}</a>
+    <Social profile={profile} />
+  </div>
 </dialog>

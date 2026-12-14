@@ -133,8 +133,23 @@ await save({
   cover: true,
   region: 'Arizona',
 })
-await save({ action: 'profile', email: 'example@example.com', bio: 'Test only.', tagline: 'Testing' })
+await save(
+  { action: 'profile', email: 'example@example.com', bio: 'Test only.', tagline: 'Testing', instagram: 'javascript:alert(1)' },
+  400,
+)
+await save({
+  action: 'profile',
+  email: 'example@example.com',
+  bio: 'Test only.',
+  tagline: 'Testing',
+  facebook: 'facebook.com/test.page',
+  instagram: '@test_photos',
+})
+assert.equal(state.library.profile.instagram, 'https://www.instagram.com/test_photos/')
 assert.match(await preview('/about/'), /Test only\./)
+assert.match(await preview('/contact/'), /href="https:\/\/www\.facebook\.com\/test\.page"[^>]*aria-label="Facebook"/)
+assert.match(await preview('/'), /href="https:\/\/www\.instagram\.com\/test_photos\/"/)
+assert.doesNotMatch(await published('/contact/'), /aria-label="Instagram"/)
 assert.doesNotMatch(await published('/about/'), /Test only\./)
 await post('publish', { version: state.version })
 assert.ok(!state.draft && state.canRestore)
@@ -145,6 +160,7 @@ assert.match(await published('/gallery/photo-journal/'), /Sunrise/)
 assert.match(await published('/gallery/photo-journal/'), /Pines/)
 assert.match(await published('/places/'), /Jay_test/)
 assert.match(await published('/about/'), /Test only\./)
+assert.match(await published('/contact/'), /aria-label="Instagram"/)
 assert.equal((await get('/gallery/photo-journal')).status, 308)
 for (const [, url] of added.srcset.matchAll(/(\/media\/[^ ]+)/g)) {
   const image = await get(url)

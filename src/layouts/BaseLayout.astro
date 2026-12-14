@@ -1,5 +1,6 @@
 ---
 import { exhibition } from '../lib/photos'
+import Social from '../components/Social.astro'
 import Header from '../components/Header.astro'
 import Icon from '../components/Icon.astro'
 import Controls from '../components/Controls.astro'
@@ -81,7 +82,10 @@ const route = Astro.url.pathname
         ></span
       >
       <button class="under js-only" data-motion>Reduce motion</button>
-      <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>
+      <div class="reach">
+        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>
+        <Social profile={profile} />
+      </div>
     </footer>
     {
       images.length > 0 && (
