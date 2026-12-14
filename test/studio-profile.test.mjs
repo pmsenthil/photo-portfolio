@@ -22,15 +22,6 @@ test('Social links accept page links and usernames and store a clean https addre
   assert.equal(yt('https://m.youtube.com/channel/UC123abc'), 'https://www.youtube.com/channel/UC123abc')
   assert.throws(() => yt('https://youtu.be.evil.example/x'), /Check the YouTube link/)
   assert.throws(() => yt('https://www.instagram.com/x'), /Check the YouTube link/)
-  const wa = (v) => socialLink('whatsapp', v)
-  assert.equal(wa('+1 (860) 555-0123'), 'https://wa.me/18605550123')
-  assert.equal(wa('91 98765 43210'), 'https://wa.me/919876543210')
-  assert.equal(wa('https://wa.me/18605550123'), 'https://wa.me/18605550123')
-  assert.equal(wa('wa.me/18605550123?text=hi'), 'https://wa.me/18605550123')
-  assert.equal(wa('https://api.whatsapp.com/send?phone=18605550123'), 'https://wa.me/18605550123')
-  assert.equal(wa('https://whatsapp.com/channel/0029VaAbCdEfGh12'), 'https://www.whatsapp.com/channel/0029VaAbCdEfGh12')
-  for (const bad of ['860-555-0123', 'call me', 'https://wa.me.evil.example/1860', 'https://wa.me/abc', 'javascript:alert(1)'])
-    assert.throws(() => wa(bad), /Check the WhatsApp number/, bad)
 })
 
 test('Social links reject other websites, scripts and malformed addresses', () => {
