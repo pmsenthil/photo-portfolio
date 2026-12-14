@@ -327,8 +327,8 @@ header .group {
 }
 .work {
   display: grid;
-  grid-template-columns: clamp(162px, 17vw, 252px) 1fr;
-  gap: 4vw;
+  grid-template-columns: clamp(200px, 19vw, 270px) 1fr;
+  gap: 3.5vw;
   min-height: 58vh;
   margin: 42px 0;
 }
@@ -337,34 +337,98 @@ nav {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  padding: 4px 2.6vw 10px 0;
+  padding: 4px 2vw 10px 0;
+  min-width: 0;
   border-right: 1px solid var(--line);
 }
 nav .text {
   justify-content: start;
 }
+.album-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#arrange {
+  display: none;
+  color: var(--gold);
+  font-size: 0.95rem;
+}
+#album-tip {
+  font-size: 0.85rem;
+}
 #albums {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   width: 100%;
   margin: 10px 0;
 }
-#albums button {
+.album-row {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: #0e100f;
+}
+#albums .move {
+  justify-content: center;
+  width: 38px;
+  margin-left: -10px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#albums .move:hover,
+#albums .move:focus-visible {
+  color: var(--gold);
+}
+#albums .select-album {
   justify-content: space-between;
   text-align: left;
-  white-space: normal;
-  word-break: break-word;
-  width: 100%;
-  font-size: 1.08rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.04rem;
   color: var(--muted);
 }
-#albums button[aria-current='true'] {
-  color: var(--paper);
-  text-decoration: underline;
-  text-underline-offset: 6px;
+#albums .select-album span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#albums span {
+#albums .select-album[aria-current='true'] {
+  color: var(--paper);
+}
+#albums .select-album[aria-current='true'] span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#albums .select-album small {
   font-size: 0.82rem;
   color: var(--muted);
+}
+#deleted-albums {
+  width: 100%;
+  margin: 0;
+  font-size: 0.95rem;
+}
+#deleted-albums summary {
+  padding: 10px 0;
+  color: var(--gold);
+}
+#deleted-list > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  column-gap: 10px;
+  overflow-wrap: anywhere;
+}
+#deleted-list button {
+  color: var(--gold);
+  font-size: 0.9rem;
 }
 #profile {
   border-top: 1px solid var(--line);
@@ -463,7 +527,7 @@ nav .text {
 .photo-tools .remove-photo {
   margin-left: auto;
 }
-.photo-tools .move {
+.move {
   cursor: grab;
   touch-action: none;
   gap: 6px;
@@ -474,20 +538,21 @@ nav .text {
 }
 .remove-photo:hover,
 #remove-current,
+#delete-album,
 #organize-error {
   color: #ffbdab;
 }
-#grid.dragging,
-#grid.dragging button {
+.dragging,
+.dragging button {
   cursor: grabbing;
 }
-#grid .lifted {
+.lifted {
   opacity: 0.38;
   outline: 2px dashed var(--gold);
   outline-offset: 4px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #grid.dragging .tile:not(.lifted) {
+  .dragging > :not(.lifted) {
     transition: transform 165ms ease-out;
   }
 }
@@ -506,6 +571,15 @@ nav .text {
 }
 .drag-preview.outside {
   opacity: 0.35;
+}
+.drag-preview.album-drag {
+  width: max-content;
+  max-width: min(240px, 76vw);
+  aspect-ratio: auto;
+  padding: 11px 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #workspace[aria-busy] {
   cursor: progress;
@@ -536,6 +610,9 @@ nav .text {
 #organize {
   width: min(480px, 94%);
 }
+#confirm {
+  overflow-wrap: anywhere;
+}
 #organize-name {
   font-size: 1.1rem;
   overflow-wrap: anywhere;
@@ -544,7 +621,9 @@ nav .text {
   margin-top: 8px;
   color: var(--muted);
 }
-#remove-current {
+#remove-current,
+#delete-album,
+#last-album {
   margin-top: 12px;
 }
 #organize-error:not(:empty) {
@@ -727,11 +806,22 @@ details small {
     border-bottom: 1px solid var(--line);
     gap: 0 16px;
   }
-  nav .label {
+  .album-heading,
+  #album-order {
     width: 100%;
   }
-  #albums {
+  #arrange {
+    display: inline-flex;
+  }
+  #album-order,
+  nav:has(#arrange[aria-expanded='true']) #mobile {
     display: none;
+  }
+  nav:has(#arrange[aria-expanded='true']) #album-order {
+    display: block;
+  }
+  #albums .move {
+    width: 48px;
   }
   #mobile {
     display: block;

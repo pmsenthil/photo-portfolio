@@ -37,7 +37,10 @@ const pages = (library) => [
 ]
 const getSeed = () => ({ version: 'initial', library: catalog })
 const photoIds = (s) => s?.library.albums.flatMap((a) => a.photos.map((p) => p.id)) || []
-const removedIds = (s) => (s.removed || []).map((r) => r.photo.id)
+const removedIds = (s) => [
+  ...(s.removed || []).map((r) => r.photo.id),
+  ...(s.deletedAlbums || []).flatMap(({ album }) => album.photos.map((p) => p.id)),
+]
 const mime = { 'index.html': 'text/html', 'editor.js': 'text/javascript', 'editor.css': 'text/css' }
 const linkPreview = {
   element(el) {

@@ -51,8 +51,53 @@ export function validatePublication(library, published) {
   if (empty) reject('Add a visible photograph to “' + empty.title + '” or hide the empty album first.')
   return publicData
 }
+function moveTo(items, from, to) {
+  if (!Number.isInteger(to) || to < 0 || to >= items.length) reject('Choose a valid position.')
+  const [item] = items.splice(from, 1)
+  items.splice(to, 0, item)
+}
+
+// Count gaps in the draft so items can be restored in any order. Photos in
+// different albums have independent positions. Album positions use one list.
+function removalPosition(from, removed, key) {
+  for (const item of removed) {
+    if (item.key === key && item.position <= from) from++
+  }
+  return from
+}
+
+function organizeAlbums(snapshot, data) {
+  const { albums } = snapshot.library
+  const from = albums.findIndex((a) => a.key === data.key)
+  let selected = data.key
+  if (data.action === 'restoreAlbum') {
+    const deleted = snapshot.deletedAlbums || []
+    const index = deleted.findIndex(({ album }) => album.key === data.key)
+    if (index === -1 || from !== -1) reject('Choose a deleted album to restore.')
+    const [item] = deleted.splice(index, 1)
+    albums.splice(item.position - index, 0, item.album)
+    if (!deleted.length) delete snapshot.deletedAlbums
+  } else {
+    if (from === -1) reject('Choose an album first.')
+    if (data.action === 'moveAlbum') {
+      moveTo(albums, from, data.position)
+    } else {
+      if (albums.length === 1) reject('Create another album before deleting your last one.')
+      const deleted = (snapshot.deletedAlbums ??= [])
+      const [album] = albums.splice(from, 1)
+      deleted.push({ album, position: removalPosition(from, deleted) })
+      deleted.sort((a, b) => a.position - b.position)
+      selected = albums[Math.min(from, albums.length - 1)].key
+    }
+  }
+  albums.forEach((a, index) => (a.order = index + 1))
+  return selected
+}
+
 export function applyChange(snapshot, data, image) {
   const { library } = snapshot
+  if (['moveAlbum', 'deleteAlbum', 'restoreAlbum'].includes(data.action))
+    return organizeAlbums(snapshot, data)
   const album = library.albums.find((a) => a.key === data.key)
   if (data.action === 'profile') {
     const email = field(data.email, 240, true)
@@ -69,6 +114,8 @@ export function applyChange(snapshot, data, image) {
       key = slug(title)
     if (!key || ['index', '404'].includes(key) || library.albums.some((a) => a.key === key))
       reject('Choose a unique album name with letters or numbers.')
+    if (snapshot.deletedAlbums?.some(({ album }) => album.key === key))
+      reject('This album is in Deleted albums. Restore it or choose a different name.')
     library.albums.push({
       key,
       title,
@@ -85,19 +132,10 @@ export function applyChange(snapshot, data, image) {
     const from = album.photos.findIndex((p) => p.id === data.id)
     if (from === -1) reject('Choose a photograph in this album.')
     if (data.action === 'move') {
-      const to = data.position
-      if (!Number.isInteger(to) || to < 0 || to >= album.photos.length)
-        reject('Choose a position in this album.')
-      const [photo] = album.photos.splice(from, 1)
-      album.photos.splice(to, 0, photo)
+      moveTo(album.photos, from, data.position)
     } else {
-      // Keep removed records outside the renderable library. Count other empty
-      // slots so several removals can be undone in any order.
       const removed = (snapshot.removed ??= [])
-      let position = from
-      for (const item of removed) {
-        if (item.key === album.key && item.position <= position) position++
-      }
+      const position = removalPosition(from, removed, album.key)
       const [photo] = album.photos.splice(from, 1)
       removed.push({ key: album.key, position, photo })
       removed.sort((a, b) => a.position - b.position)

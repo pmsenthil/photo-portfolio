@@ -63,3 +63,67 @@ test('The final visible photograph in the portfolio cannot be removed by publica
   edit('remove', 'e', { key: 'two' })
   assert.throws(() => validatePublication(snapshot.library, published), /at least one photograph/)
 })
+
+test('Moving an album keeps URLs, contents and private settings attached to its key', () => {
+  const { snapshot, edit } = draft()
+  edit('create', null, { title: 'Travel' })
+  edit('album', null, { key: 'travel', title: 'India', description: 'Monsoon', hidden: true })
+  const original = structuredClone(snapshot.library.albums[0].photos)
+  edit('moveAlbum', null, { key: 'travel', position: 0 })
+  assert.deepEqual(
+    snapshot.library.albums.map((a) => [a.key, a.order]),
+    [
+      ['travel', 1],
+      ['one', 2],
+      ['two', 3],
+    ],
+  )
+  assert.equal(snapshot.library.albums[0].url, '/gallery/travel/')
+  assert.deepEqual(snapshot.library.albums[1].photos, original)
+  assert.deepEqual(
+    visibleLibrary(snapshot.library).albums.map((a) => a.key),
+    ['one', 'two'],
+  )
+})
+
+test('Restoring albums preserves their order and separately removed photos', () => {
+  const { snapshot, edit, ids } = draft()
+  edit('create', null, { title: 'Three' })
+  edit('remove', 'a')
+  edit('deleteAlbum', null, { key: 'two' })
+  edit('deleteAlbum')
+  assert.deepEqual(
+    snapshot.library.albums.map((a) => a.key),
+    ['three'],
+  )
+  assert.throws(() => edit('create', null, { title: 'Two' }), /Deleted albums/)
+  assert.throws(() => edit('reinstate', 'a'), { status: 400 })
+  edit('restoreAlbum')
+  edit('restoreAlbum', null, { key: 'two' })
+  assert.deepEqual(
+    snapshot.library.albums.map((a) => a.key),
+    ['one', 'two', 'three'],
+  )
+  assert.equal(snapshot.deletedAlbums, undefined)
+  assert.deepEqual(ids(), ['b', 'c', 'd'])
+  edit('reinstate', 'a')
+  assert.deepEqual(ids(), ['a', 'b', 'c', 'd'])
+})
+
+test('Album edits reject invalid moves, unknown keys, duplicate restores and deleting the last album', () => {
+  const { snapshot, edit } = draft()
+  for (const position of [-1, 2, null, '0', 0.5]) {
+    assert.throws(() => edit('moveAlbum', null, { position }), { status: 400 })
+  }
+  for (const action of ['moveAlbum', 'deleteAlbum', 'restoreAlbum']) {
+    assert.throws(() => edit(action, null, { key: 'unknown', position: 0 }), { status: 400 })
+  }
+  edit('deleteAlbum')
+  assert.throws(() => edit('deleteAlbum', null, { key: 'two' }), /last one/)
+  edit('restoreAlbum')
+  assert.throws(() => edit('restoreAlbum'), { status: 400 })
+  assert.deepEqual(
+    snapshot.library.albums.map((a) => a.key),
+    ['one', 'two'],
+  )
+})

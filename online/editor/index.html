@@ -20,6 +20,14 @@
         <use href="#blade" transform="rotate(240 24 24)" />
         <use href="#blade" transform="rotate(300 24 24)" />
       </symbol>
+      <symbol id="grip" viewBox="0 0 12 18" fill="currentColor">
+        <circle cx="3" cy="3" r="1.5" />
+        <circle cx="9" cy="3" r="1.5" />
+        <circle cx="3" cy="9" r="1.5" />
+        <circle cx="9" cy="9" r="1.5" />
+        <circle cx="3" cy="15" r="1.5" />
+        <circle cx="9" cy="15" r="1.5" />
+      </symbol>
     </svg>
     <main>
       <section id="entry" class="split">
@@ -86,9 +94,24 @@
         </div>
         <div class="work">
           <nav aria-label="Library">
-            <div class="label">Collections</div>
-            <div id="albums"></div>
+            <div class="album-heading">
+              <div class="label">Collections</div>
+              <button class="text" id="arrange" aria-controls="album-order" aria-expanded="false">
+                Arrange albums
+              </button>
+            </div>
+            <div id="album-order">
+              <small id="album-tip"
+                >Drag a handle to reorder albums or tap it to choose a position.</small
+              >
+              <div id="albums" role="list" aria-label="Album order"></div>
+            </div>
             <select id="mobile" aria-label="Collection"></select>
+            <details id="deleted-albums" hidden>
+              <summary></summary>
+              <small>Restore an album and its photos before publishing.</small>
+              <div id="deleted-list"></div>
+            </details>
             <button id="create" class="text">＋ New album</button>
             <button id="profile" class="text">Edit profile</button>
           </nav>
@@ -119,6 +142,14 @@
         </footer>
       </section>
     </main>
+    <template id="album-row">
+      <div class="album-row" role="listitem">
+        <button class="text move">
+          <svg width="12" height="18" aria-hidden="true"><use href="#grip" /></svg>
+        </button>
+        <button class="text select-album"><span></span><small></small></button>
+      </div>
+    </template>
     <template id="photo-tile">
       <div class="tile" role="listitem">
         <button class="picture">
@@ -131,14 +162,7 @@
         </button>
         <div class="photo-tools">
           <button class="text move">
-            <svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true">
-              <circle cx="3" cy="3" r="1.5" />
-              <circle cx="9" cy="3" r="1.5" />
-              <circle cx="3" cy="9" r="1.5" />
-              <circle cx="9" cy="9" r="1.5" />
-              <circle cx="3" cy="15" r="1.5" />
-              <circle cx="9" cy="15" r="1.5" />
-            </svg>
+            <svg width="12" height="18" aria-hidden="true"><use href="#grip" /></svg>
             Move
           </button>
           <button class="text edit-photo">Edit</button>
@@ -238,6 +262,8 @@
           <p id="feedback" role="status"></p>
           <button type="submit" class="primary large" id="save">Save draft</button>
           <button type="button" class="text" id="remove-current" hidden>Remove photo</button>
+          <button type="button" class="text" id="delete-album" hidden>Delete album</button>
+          <small id="last-album" hidden>Create another album before deleting your last one.</small>
         </div>
       </form>
     </dialog>

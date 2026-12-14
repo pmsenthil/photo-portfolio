@@ -7,6 +7,8 @@ const editor = byId('dialog'),
   single = byId('picture-fields'),
   batch = byId('batch-fields'),
   grid = byId('grid'),
+  albumList = byId('albums'),
+  arrange = byId('arrange'),
   organizer = byId('organize'),
   submit = byId('save')
 let state,
@@ -48,7 +50,10 @@ function lock(message = '') {
   form.reset()
   grid.replaceChildren()
   byId('removed-list').replaceChildren()
-  byId('albums').replaceChildren()
+  albumList.replaceChildren()
+  byId('deleted-list').replaceChildren()
+  byId('deleted-albums').open = false
+  showAlbumOrder(false)
   byId('mobile').replaceChildren()
   for (const id of ['album-title', 'description', 'summary']) byId(id).textContent = ''
   byId('workspace').hidden = true
@@ -93,6 +98,62 @@ function element(tag, text, cls) {
   if (cls) el.className = cls
   return el
 }
+function showAlbumOrder(open) {
+  arrange.setAttribute('aria-expanded', String(open))
+  arrange.textContent = open ? 'Done' : 'Arrange albums'
+}
+arrange.onclick = () => showAlbumOrder(arrange.getAttribute('aria-expanded') !== 'true')
+
+function renderAlbums(albums) {
+  const singleAlbum = albums.length < 2
+  byId('album-tip').hidden = arrange.hidden = singleAlbum
+  if (singleAlbum) showAlbumOrder(false)
+  albumList.replaceChildren(
+    ...albums.map((a, index) => {
+      const row = byId('album-row').content.firstElementChild.cloneNode(true)
+      const button = row.querySelector('.select-album')
+      button.title = a.title
+      button.querySelector('span').textContent = a.title
+      button.querySelector('small').textContent = a.hidden ? 'Hidden' : String(a.photos.length)
+      if (a === active) button.setAttribute('aria-current', 'true')
+      button.onclick = () => {
+        showAlbumOrder(false)
+        render(state, a.key)
+      }
+      const handle = row.querySelector('.move')
+      handle.hidden = singleAlbum
+      if (!singleAlbum) {
+        handle.title = 'Drag to reorder or click to choose a position'
+        handle.setAttribute(
+          'aria-label',
+          'Move album ' + a.title + ', position ' + (index + 1) + ' of ' + albums.length,
+        )
+        handle.onclick = () => organize('moveAlbum', a)
+        row.onpointerdown = (event) => startDrag(event, row, a, index, albumList)
+      }
+      return row
+    }),
+  )
+  byId('mobile').replaceChildren(
+    ...albums.map((a) => new Option(a.title + (a.hidden ? ' · Hidden' : ''), a.key)),
+  )
+  byId('mobile').value = active.key
+  const deleted = state.deletedAlbums || []
+  const panel = byId('deleted-albums')
+  panel.hidden = !deleted.length
+  if (!deleted.length) panel.open = false
+  panel.querySelector('summary').textContent = 'Deleted albums (' + deleted.length + ')'
+  byId('deleted-list').replaceChildren(
+    ...deleted.map(({ album }) => {
+      const row = element('div')
+      const restore = element('button', 'Restore', 'text')
+      restore.setAttribute('aria-label', 'Restore album ' + album.title)
+      restore.onclick = () => saveArrangement('restoreAlbum', album)
+      row.append(element('span', album.title), restore)
+      return row
+    }),
+  )
+}
 function render(result, target) {
   cancelDrag()
   const previous = target || result.active || active?.key
@@ -111,19 +172,7 @@ function render(result, target) {
   byId('preview').href = '/studio/preview/' + (active.hidden ? '' : active.url.slice(1))
   byId('publish').disabled = !state.draft
   byId('restore').hidden = !state.canRestore || state.draft
-  byId('albums').replaceChildren(
-    ...albums.map((a) => {
-      const button = element('button', a.title, 'text')
-      button.append(element('span', a.hidden ? 'Hidden' : String(a.photos.length)))
-      if (a === active) button.setAttribute('aria-current', 'true')
-      button.onclick = () => render(state, a.key)
-      return button
-    }),
-  )
-  byId('mobile').replaceChildren(
-    ...albums.map((a) => new Option(a.title + (a.hidden ? ' · Hidden' : ''), a.key)),
-  )
-  byId('mobile').value = active.key
+  renderAlbums(albums)
   byId('album-title').textContent = active.title
   byId('description').textContent = active.description
   const cover = active.photos.find((p) => !p.hidden)
@@ -230,10 +279,22 @@ function openForm(kind, record = {}) {
   const [title, type, confirmation, button] = forms[kind]
   byId('edit-title').textContent = title
   byId('confirm').textContent = confirmation || ''
-  if (kind === 'publish' && state.removed?.length)
-    byId('confirm').textContent +=
-      ' This will also remove ' + countPhotos(state.removed.length) + ' from your albums.'
+  if (kind === 'publish') {
+    const deleted = state.deletedAlbums || []
+    if (deleted.length)
+      byId('confirm').textContent +=
+        ' This will delete ' +
+        deleted.map(({ album }) => '“' + album.title + '”').join(', ') +
+        ' and all photos in ' +
+        (deleted.length === 1 ? 'that album.' : 'those albums.')
+    const removed = state.removed?.filter((p) => !deleted.some(({ album }) => album.key === p.key))
+    if (removed?.length)
+      byId('confirm').textContent +=
+        ' This will also remove ' + countPhotos(removed.length) + ' from your albums.'
+  }
   byId('remove-current').hidden = kind !== 'picture'
+  byId('delete-album').hidden = kind !== 'album' || state.library.albums.length === 1
+  byId('last-album').hidden = kind !== 'album' || state.library.albums.length > 1
   byId('feedback').textContent = ''
   byId('save').textContent = button || 'Save draft'
   form.querySelector('details').open = false
@@ -519,30 +580,43 @@ async function saveBatch() {
   }
 }
 
-function organize(kind, p) {
+function organize(kind, item) {
   if (saving) return
   note('')
-  const move = kind === 'move'
+  const album = kind.endsWith('Album')
+  const move = kind === 'move' || kind === 'moveAlbum'
+  const items = album ? state.library.albums : active.photos
   const position = byId('position')
   position.disabled = byId('position-label').hidden = !move
-  position.max = active.photos.length
-  position.value = active.photos.indexOf(p) + 1
+  position.max = items.length
+  position.value = items.indexOf(item) + 1
   byId('position-label').querySelector('span').textContent =
-    'Position in album (1–' + position.max + ')'
-  byId('organize-title').textContent = move ? 'Move photo' : 'Remove photo?'
-  byId('organize-name').textContent = p.title + ' · ' + active.title
-  byId('organize-image').src = p.thumb
+    (album ? 'Album position' : 'Position in album') + ' (1–' + position.max + ')'
+  const preview = album ? item.photos.find((p) => !p.hidden) || item.photos[0] : item
+  byId('organize-image').hidden = !preview
+  if (preview) byId('organize-image').src = preview.thumb
   byId('organize-error').textContent = ''
-  const last =
-    !active.hidden && !p.hidden && !active.photos.some((other) => other !== p && !other.hidden)
-  byId('organize-hint').textContent = move
-    ? 'The first visible photo is the album cover.'
-    : (last ? 'This leaves the album empty. ' : '') +
-      'You can restore this photo under Removed photos until you publish.'
-  byId('organize-save').textContent = move ? 'Move photo' : 'Remove from album'
+  if (album) {
+    byId('organize-title').textContent = move ? 'Move album' : 'Delete album?'
+    byId('organize-name').textContent = item.title + ' · ' + countPhotos(item.photos.length)
+    byId('organize-hint').textContent = move
+      ? 'Visible albums appear in this order on the homepage and in the gallery.'
+      : 'Publishing will remove this album’s page and all its photos from the portfolio. You can restore the album under Deleted albums until you publish.'
+    byId('organize-save').textContent = move ? 'Move album' : 'Delete album'
+  } else {
+    byId('organize-title').textContent = move ? 'Move photo' : 'Remove photo?'
+    byId('organize-name').textContent = item.title + ' · ' + active.title
+    const last =
+      !active.hidden && !item.hidden && !active.photos.some((other) => other !== item && !other.hidden)
+    byId('organize-hint').textContent = move
+      ? 'The first visible photo is the album cover.'
+      : (last ? 'This leaves the album empty. ' : '') +
+        'You can restore this photo under Removed photos until you publish.'
+    byId('organize-save').textContent = move ? 'Move photo' : 'Remove from album'
+  }
   byId('organize-form').onsubmit = (e) => {
     e.preventDefault()
-    saveArrangement(kind, p, move ? position.valueAsNumber - 1 : undefined)
+    saveArrangement(kind, item, move ? position.valueAsNumber - 1 : undefined)
   }
   organizer.showModal()
   if (move) {
@@ -551,6 +625,7 @@ function organize(kind, p) {
   }
 }
 byId('remove-current').onclick = () => organize('remove', current)
+byId('delete-album').onclick = () => organize('deleteAlbum', active)
 byId('organize-cancel').onclick = () => organizer.close()
 organizer.oncancel = (event) => {
   if (saving) event.preventDefault()
@@ -561,10 +636,11 @@ organizer.onclose = () => {
   byId('organize-name').textContent = ''
 }
 
-async function saveArrangement(kind, p, position) {
+async function saveArrangement(kind, item, position) {
   if (saving || !state) return
-  const source = active.photos.indexOf(p)
-  if (kind === 'move' && source === position) {
+  const album = kind.endsWith('Album')
+  const source = (album ? state.library.albums : active.photos).indexOf(item)
+  if (position !== undefined && source === position) {
     if (organizer.open) organizer.close()
     return
   }
@@ -578,18 +654,32 @@ async function saveArrangement(kind, p, position) {
   try {
     const result = await request('save', {
       action: kind,
-      key: active.key,
+      key: album ? item.key : active.key,
       version: state.version,
-      id: p.id,
+      id: item.id,
       position,
     })
     if (organizer.open) organizer.close()
     if (editor.open) editor.close()
-    render(result)
+    render(result, kind === 'moveAlbum' ? active.key : undefined)
+    if (album) {
+      byId('preview').href = '/studio/preview/gallery/'
+      if (kind === 'moveAlbum') {
+        focus = albumList.children[position].querySelector('.move')
+        note('Draft saved · Album ' + (position + 1) + ' of ' + state.library.albums.length, 2800)
+      } else {
+        focus = albumList.offsetWidth ? albumList.querySelector('[aria-current]') : byId('mobile')
+        note(
+          kind === 'deleteAlbum' ? 'Album moved to Deleted albums.' : 'Album restored to draft.',
+          3500,
+        )
+      }
+      return
+    }
     const index =
       kind === 'remove'
         ? Math.min(source, active.photos.length - 1)
-        : active.photos.findIndex((item) => item.id === p.id)
+        : active.photos.findIndex((p) => p.id === item.id)
     focus =
       grid.children[index]?.querySelector(kind === 'move' ? '.move' : '.picture') || byId('upload')
     note(
@@ -620,14 +710,16 @@ async function saveArrangement(kind, p, position) {
 // Mouse users can drag the image itself. On a touchscreen only the handle
 // captures the gesture so the rest of the album still scrolls normally.
 let drag
-function startDrag(event, tile, p, index) {
+function startDrag(event, tile, item, index, list = grid) {
   if (drag || saving || !event.isPrimary || event.button !== 0) return
+  const album = list === albumList
   const handle = event.target.closest('.move')
-  if (!handle && (event.pointerType !== 'mouse' || !event.target.closest('.picture'))) return
+  if (!handle && (event.pointerType !== 'mouse' || !event.target.closest('.picture, .select-album')))
+    return
   const { clientX: x, clientY: y, pointerId } = event
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
-  drag = { tile, pointerId, index, target: index, listeners, x, y }
+  drag = { list, tile, pointerId, index, target: index, listeners, x, y }
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -635,22 +727,27 @@ function startDrag(event, tile, p, index) {
       if (!drag.ghost) {
         if (Math.hypot(e.clientX - x, e.clientY - y) < 6) return
         note('')
-        grid.setPointerCapture(pointerId)
-        const ghost = element('img', '', 'drag-preview')
-        ghost.src = p.thumb
-        ghost.alt = ''
+        list.setPointerCapture(pointerId)
+        const ghost = album
+          ? element('div', item.title, 'drag-preview album-drag')
+          : element('img', '', 'drag-preview')
+        if (!album) {
+          ghost.src = item.thumb
+          ghost.alt = ''
+        }
+        ghost.setAttribute('aria-hidden', 'true')
         document.body.append(ghost)
         drag.ghost = ghost
-        drag.tiles = Array.from(grid.children)
+        drag.tiles = Array.from(list.children)
         const rect = tile.getBoundingClientRect()
-        const style = getComputedStyle(grid)
+        const style = getComputedStyle(list)
         const gap = parseFloat(style.columnGap)
         drag.dx = rect.width + gap
         drag.dy = rect.height + parseFloat(style.rowGap)
-        drag.columns = Math.max(1, Math.round((grid.clientWidth + gap) / drag.dx))
+        drag.columns = Math.max(1, Math.round((list.clientWidth + gap) / drag.dx))
         drag.offsetX = gap / 2
         drag.offsetY = parseFloat(style.rowGap) / 2
-        grid.classList.add('dragging')
+        list.classList.add('dragging')
         tile.classList.add('lifted')
         drag.frame = requestAnimationFrame(scrollDrag)
       }
@@ -671,8 +768,8 @@ function startDrag(event, tile, p, index) {
       const { target, outside, tiles } = drag
       cancelDrag(!outside && target !== index)
       if (outside || target === index) return
-      grid.insertBefore(tile, target < index ? tiles[target] : tiles[target].nextSibling)
-      saveArrangement('move', p, target)
+      list.insertBefore(tile, target < index ? tiles[target] : tiles[target].nextSibling)
+      saveArrangement(album ? 'moveAlbum' : 'move', item, target)
     },
     options,
   )
@@ -680,10 +777,10 @@ function startDrag(event, tile, p, index) {
     if (e.pointerId === pointerId) cancelDrag()
   }
   window.addEventListener('pointercancel', lost, options)
-  grid.addEventListener(
+  list.addEventListener(
     'lostpointercapture',
     (e) => {
-      if (e.target === grid) lost(e)
+      if (e.target === list) lost(e)
     },
     options,
   )
@@ -705,8 +802,8 @@ function startDrag(event, tile, p, index) {
   )
 }
 function placeDrag() {
-  const { ghost, tiles, x, y, dx, dy, columns, index } = drag
-  const bounds = grid.getBoundingClientRect()
+  const { list, ghost, tiles, x, y, dx, dy, columns, index } = drag
+  const bounds = list.getBoundingClientRect()
   drag.outside =
     x < bounds.left - 12 || x > bounds.right + 12 || y < bounds.top - 12 || y > bounds.bottom + 12
   ghost.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%, -50%)'
@@ -717,9 +814,9 @@ function placeDrag() {
   if (drag.target === target) return
   // Preview the new slots without changing the focus order or saving on every move.
   drag.target = target
-  const preview = active.photos.slice()
-  preview.splice(target, 0, preview.splice(index, 1)[0])
-  const cover = preview.find((p) => !p.hidden)
+  const preview = list === grid ? active.photos.slice() : null
+  if (preview) preview.splice(target, 0, preview.splice(index, 1)[0])
+  const cover = preview?.find((p) => !p.hidden)
   tiles.forEach((item, i) => {
     const to =
       i === index ? target : i > index && i <= target ? i - 1 : i < index && i >= target ? i + 1 : i
@@ -728,7 +825,8 @@ function placeDrag() {
     const transform = i === to ? '' : 'translate(' + left + 'px,' + top + 'px)'
     if (!transform && !item.style.transform) return
     item.style.transform = transform
-    markPosition(item, to, preview[to].hidden ? 'Hidden' : preview[to] === cover ? 'Cover' : '')
+    if (preview)
+      markPosition(item, to, preview[to].hidden ? 'Hidden' : preview[to] === cover ? 'Cover' : '')
   })
 }
 function scrollDrag() {
@@ -736,7 +834,7 @@ function scrollDrag() {
   const speed = Math.max(0, drag.y - innerHeight + edge) - Math.max(0, edge - drag.y)
   if (speed) {
     // Stop at the first or last row so the drop target stays under the pointer.
-    const rect = grid.getBoundingClientRect()
+    const rect = drag.list.getBoundingClientRect()
     const room = speed < 0 ? -rect.top : rect.bottom - innerHeight
     const step = Math.min(18, Math.ceil(Math.abs(speed) / 4), Math.floor(room))
     if (step > 0 && drag.x >= rect.left && drag.x <= rect.right) {
@@ -748,25 +846,27 @@ function scrollDrag() {
 }
 function cancelDrag(dropped = false) {
   if (!drag) return
-  const { listeners, frame, tile, tiles, ghost, pointerId } = drag
+  const { list, listeners, frame, tile, tiles, ghost, pointerId } = drag
   listeners.abort()
   drag = null
   if (!ghost) return
   cancelAnimationFrame(frame)
   ghost.remove()
-  grid.classList.remove('dragging')
+  list.classList.remove('dragging')
   tile.classList.remove('lifted')
   const cover = active.photos.find((p) => !p.hidden)
   tiles.forEach((item, i) => {
     item.style.transform = ''
-    const p = active.photos[i]
-    if (!dropped) markPosition(item, i, p.hidden ? 'Hidden' : p === cover ? 'Cover' : '')
+    if (list === grid && !dropped) {
+      const p = active.photos[i]
+      markPosition(item, i, p.hidden ? 'Hidden' : p === cover ? 'Cover' : '')
+    }
   })
-  if (grid.hasPointerCapture(pointerId)) grid.releasePointerCapture(pointerId)
+  if (list.hasPointerCapture(pointerId)) list.releasePointerCapture(pointerId)
   // Safari can send a click on the original button after a drag.
   const block = (e) => e.stopImmediatePropagation()
-  grid.addEventListener('click', block, true)
-  setTimeout(() => grid.removeEventListener('click', block, true), 0)
+  list.addEventListener('click', block, true)
+  setTimeout(() => list.removeEventListener('click', block, true), 0)
 }
 
 byId('mobile').onchange = (e) => render(state, e.target.value)
