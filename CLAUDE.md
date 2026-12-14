@@ -1,0 +1,103 @@
+# CLAUDE.md — PM Senthil Photography
+
+Standing instructions for any Claude session working on this repository. Read this file and `README.md` before doing anything. `README.md` is the photographer-facing guide; this file holds the working rules and architecture notes for developers. Keep both up to date, and don't duplicate one in the other.
+
+## Who you are working for
+
+- The owner is PMSenthilkumar, a photographer and not a software developer. Write in plain, friendly English. Explain *what changed for the website and for Studio*, not how the code works, unless he asks.
+- Make the technical decisions yourself by reading the code. Ask him only about personal or visual preferences, sign-ins, money, or decisions that can't be undone.
+- Implement the changes yourself. Never hand him code to paste, and never ask him to upload source files by hand.
+- His son previously built the site with OpenAI Codex. Commits authored "Codex" are that work.
+
+## What the site is
+
+- Live site: https://pmsenthilphotography.com/ — a premium, immersive photography portfolio.
+- Portfolio Studio (online admin): https://pmsenthilphotography.com/studio/ — he uses it every day to manage albums and photos. Improve it when asked. Never replace it with another CMS.
+- Repo: https://github.com/pmsenthil/photo-portfolio (**public**). Production branch: `main`.
+
+## Architecture in one page
+
+| Piece | Where | Notes |
+|---|---|---|
+| Static portfolio | Astro 7 (`src/`), built by `npm run build` into `dist/` | `scripts/prepare.mjs` generates the fonts, responsive WebP images, previews and `src/lib/catalog.json` from `src/assets/photos/` |
+| Online renderer + Studio | `online/` + `astro.online.mjs`, built by `npm run build:online` into `.online/` (private, never served as assets) | Uses the same Astro templates as the static site |
+| Worker | `online/worker.mjs`, Worker name `photo-portfolio`, config `wrangler.jsonc` | Routes pages, `/studio/*` and `/media/*` through the Durable Object. Falls back to `dist/` assets if nothing has been published yet or the object fails |
+| Data | SQLite-backed Durable Object class `Portfolio`, binding `PORTFOLIO`, object name `exhibition`, migration tag `photo-studio-v1` | Tables: `snapshots` (`live`, `draft`, `previous`, `last-upload`), `photos` (JPEG web copies as BLOBs by id+width), `sessions` |
+| Studio logic | `online/library.mjs` (validation, edits, JPEG metadata stripping), `online/access.mjs` (key login, sessions, rate limit), `online/editor/` (browser UI) | The browser resizes photos into JPEG web copies before upload, and the server strips EXIF/XMP/IPTC without recompressing |
+| Local (offline) Studio | `studio/server.mjs`, `npm run studio` → http://127.0.0.1:4380/_studio/ | Edits local repo files only. It has **no** connection to the live library |
+| Public pages | `/`, `/gallery/`, `/gallery/<album>/`, `/places/`, `/about/`, `/contact/` | Carousel: `src/scripts/carousel.js` (WebGL 2 with a CSS fallback); viewer: `viewer.js`; smooth scroll: Lenis; map: d3-geo + topojson + us/world-atlas |
+
+Hosting is Cloudflare **Workers Builds**, which watches `main`. A push to `main` runs `npm run build && npm run build:online` and deploys to production automatically. Older notes that say "Cloudflare Pages" are out of date.
+
+## Production data rules (most important)
+
+The online library in the Durable Object is the **authoritative** photography catalog. Since the first Studio publication it has drifted far from the repo. For example, in Dec 2026 the live site had about 10 albums (Weddings, Celebrations, Cultural, Portraits, New Born & Kids, Special Occasions, Architecture, Travel, Flowers, Nature), while the repo holds only Birds, landscapes, portraits and street.
+
+- Never assume GitHub has the current photo library, and never seed, reset or overwrite `live`, `draft` or `previous` from `src/lib/catalog.json`. `getSeed()` is used only when nothing is stored yet.
+- Never rename or remove the `Portfolio` class, the `PORTFOLIO` binding, the `exhibition` object name or the existing migrations. A schema change needs an additive migration, a compatibility check against the existing snapshot JSON shape, a backup plan, and his approval.
+- Code must keep reading old snapshots. New fields are optional and default sensibly, and existing photo ids and `/media/<id>/<width>.jpg` URLs stay valid.
+- A Git revert rolls back **code only**, never his photos or text. For content, Studio's "Restore previous version" keeps one level of history.
+- Never run destructive tests or test logins against production. Use isolated local storage (see Testing).
+- There is currently **no export or backup** of the online library outside Cloudflare. Treat any data-touching change with extra care.
+
+## Privacy and secrets
+
+- The repo is public. Never commit keys, tokens, `.env` files, private or unpublished photos, or originals (`originals/` is git-ignored).
+- Studio key: only its SHA-256 goes in `online/verifier.json`. Changing the verifier signs out every session, so do it only on his request or for an approved security fix (`node online/issue-key.mjs <path outside repo>`).
+- Never ask him to paste passwords, keys or tokens into chat. Point him to the official sign-in flow (GitHub, Cloudflare).
+- Public web copies must stay free of metadata, and the site must never show precise GPS. Place fields are area names only.
+- Never alter, AI-edit, crop or replace his photographs unless he asks. Keep the aspect ratio, sharpness and color. Never delete originals.
+- Keep `scripts/published.json` and `test/published-sha256.json` intact. The three published source JPEGs reproduce 21 existing image URLs, and the Birds folder must keep serving `/gallery/birds/`.
+
+## Design standards
+
+- Dark gallery look: ink `#0c0d0d` background, paper `#f9f6ed` text, muted `#b1b1a9`. Newsreader (serif, used for titles and editorial text) and Instrument Sans (UI). Fonts are self-hosted. Tokens are in `src/styles/global.css`.
+- Photography comes first, with editorial typography, restrained motion using the custom ease `cubic-bezier(0.19, 0.82, 0.19, 1)`, generous spacing, and subtle depth (the curved WebGL carousel).
+- Always honor `prefers-reduced-motion` and data saver, keep keyboard, swipe and drag navigation working, and keep the JavaScript-free gallery index working.
+- The CSP blocks third-party scripts, fonts and images (`public/_headers` and the `safe` headers in `worker.mjs`). Don't add CDNs. Bundle any new assets locally.
+- Make targeted changes that fit the existing look. Don't redesign unrelated parts. Add no new frameworks, services or paid tools without his approval.
+
+## Workflow for every request
+
+1. At the start of a session, read this file and README, run `git status` and `git fetch`, check for uncommitted or unpushed work (never discard it without reviewing it), and sync with `origin/main`.
+2. Work on a branch named `claude/<short-topic>`, never directly on `main`.
+3. Read the relevant code, then make the smallest safe change.
+4. Test it (below). For visual changes, check desktop (~1440px) and phone (~390px) widths, and look for console errors.
+5. Show him a preview (screenshots, or a local preview) and explain the change in plain English, including any failed checks or limitations.
+6. **Wait for his explicit approval before merging or pushing to `main`**, because that deploys to production.
+7. After approval, merge to `main` and push, confirm that the Cloudflare build succeeded, then check the affected pages and Studio on the live site in read-only mode.
+8. Update this file and README if something significant changed, and add a line to the change log below.
+
+## Testing
+
+```sh
+npm ci
+npm run check        # Astro + TypeScript
+npm run build        # static site → dist/
+npm test             # 16 node:test tests: built pages, images, links, Studio logic
+npm run build:online # server renderer + Studio bundle → .online/
+```
+
+To test online Studio end to end, always against throwaway storage:
+
+```sh
+npx wrangler dev --local --ip 127.0.0.1 --port 4391 --persist-to "$(mktemp -d)" \
+  --var "STUDIO_TEST_SHA256:$(node -p "require('crypto').createHash('sha256').update('local-test-key').digest('hex')")"
+node online/test.mjs   # in a second terminal: full login/upload/publish/restore cycle
+```
+
+The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `npx` fetches it.
+
+## Known issues and limitations (as of 2026-12-14)
+
+- No off-Cloudflare backup or export of the online library and uploaded web copies. Content history is limited to one previous publication.
+- Publish validation blocks a site with no visible albums or photos. Each snapshot's JSON is capped at about 6.5 MB.
+- Rendered pages are cached in memory per Durable Object instance (16 entries). Publishing clears the cache.
+- `.node-version` says 24, while `package.json` engines allow `>=22.23.4`. Both work.
+- `npm ci` reports audit advisories that haven't been reviewed yet.
+- The `codex/photography-exhibition` branch is fully merged into `main` (nothing pending).
+
+## Change log
+
+- 2026-12-12 to 2026-12-14 (Codex): Astro exhibition, online Studio, multi-photo uploads, Safari JPEG handling, drag-and-drop ordering, removal and restore, album arranging and deletion with recovery.
+- 2026-12-14 (Claude): Took over the project. Verified that check, build, 16 unit tests, the online build and the full online Studio test all pass, and that commit `a411541` is live. Added this file.
