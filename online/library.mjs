@@ -27,11 +27,39 @@ const networks = {
   facebook: { label: 'Facebook', hosts: ['facebook.com', 'fb.com'], home: 'https://www.facebook.com/' },
   instagram: { label: 'Instagram', hosts: ['instagram.com'], home: 'https://www.instagram.com/' },
   youtube: { label: 'YouTube', hosts: ['youtube.com'], home: 'https://www.youtube.com/@' },
+  whatsapp: { label: 'WhatsApp' },
+}
+// WhatsApp accepts a phone number with its country code, a wa.me link, a
+// click-to-chat link or a WhatsApp Channel link. Chats are stored as wa.me links.
+function whatsappLink(v) {
+  const problem = () =>
+    reject('Check the WhatsApp number. Include the country code, for example +1 860 555 0123.')
+  const number = (digits, plus) => {
+    if (!/^\d+$/.test(digits) || digits.length > 15 || digits.length < (plus ? 8 : 11)) problem()
+    return 'https://wa.me/' + digits
+  }
+  if (/^\+?[\d\s().-]+$/.test(v)) return number(v.replace(/\D/g, ''), v.startsWith('+'))
+  let url
+  try {
+    url = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v)
+  } catch {
+    problem()
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '')
+  if (url.username || url.password || url.port) problem()
+  if (host === 'wa.me') return number(url.pathname.slice(1).replace(/\/$/, ''), true)
+  if (host === 'api.whatsapp.com' || host === 'whatsapp.com') {
+    if (/^\/send\/?$/.test(url.pathname)) return number(url.searchParams.get('phone') || '', true)
+    const channel = /^\/channel\/([A-Za-z0-9]{10,40})\/?$/.exec(url.pathname)
+    if (channel) return 'https://www.whatsapp.com/channel/' + channel[1]
+  }
+  problem()
 }
 export function socialLink(network, value) {
   const { label, hosts, home } = networks[network]
   let v = field(value, 200)
   if (!v) return ''
+  if (network === 'whatsapp') return whatsappLink(v)
   const problem = () =>
     reject('Check the ' + label + ' link. Paste the page address or just the username.')
   if (/^@?[a-z0-9._-]{1,80}$/i.test(v)) {
