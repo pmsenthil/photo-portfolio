@@ -36,6 +36,8 @@ const pages = (library) => [
   ...library.albums.map((a) => a.url),
 ]
 const getSeed = () => ({ version: 'initial', library: catalog })
+const photoIds = (s) => s?.library.albums.flatMap((a) => a.photos.map((p) => p.id)) || []
+const removedIds = (s) => (s.removed || []).map((r) => r.photo.id)
 const mime = { 'index.html': 'text/html', 'editor.js': 'text/javascript', 'editor.css': 'text/css' }
 const linkPreview = {
   element(el) {
@@ -80,6 +82,14 @@ export class Portfolio extends DurableObject {
   }
   current() {
     return this.read('draft') || this.read('live') || structuredClone(getSeed())
+  }
+  // Release only uploaded copies that no longer belong to a retained version.
+  // Run in the same transaction as the corresponding snapshot change.
+  releasePhotos(candidates, retained) {
+    const keep = new Set(retained.flatMap(photoIds))
+    for (const id of candidates) {
+      if (!keep.has(id)) this.sql.exec('DELETE FROM photos WHERE id=?', id)
+    }
   }
   state(active) {
     const draft = this.read('draft')
@@ -140,7 +150,7 @@ export class Portfolio extends DurableObject {
     } else data = await body(request)
     const snapshot = this.version(data.version)
     if (action === 'save' || action === 'upload') {
-      const active = applyChange(snapshot.library, data, upload?.photo)
+      const active = applyChange(snapshot, data, upload?.photo)
       snapshot.version = crypto.randomUUID()
       this.ctx.storage.transactionSync(() => {
         if (upload)
@@ -160,16 +170,12 @@ export class Portfolio extends DurableObject {
     }
     if (action === 'discard') {
       const live = this.read('live') || getSeed()
-      const used = new Set(
-        [live, this.read('previous')].flatMap(
-          (s) => s?.library.albums.flatMap((a) => a.photos.map((p) => p.id)) || [],
-        ),
-      )
       this.ctx.storage.transactionSync(() => {
+        this.releasePhotos(
+          [...photoIds(snapshot), ...removedIds(snapshot)],
+          [live, this.read('previous')],
+        )
         this.sql.exec("DELETE FROM snapshots WHERE name='draft'")
-        for (const album of snapshot.library.albums)
-          for (const p of album.photos)
-            if (!used.has(p.id)) this.sql.exec('DELETE FROM photos WHERE id=?', p.id)
       })
       return json(this.state())
     }
@@ -182,7 +188,8 @@ export class Portfolio extends DurableObject {
     }
     if (action === 'publish') {
       if (!this.read('draft')) reject('There is no draft to publish.')
-      const visible = validatePublication(snapshot.library)
+      const live = this.read('live') || getSeed()
+      const visible = validatePublication(snapshot.library, live.library)
       // Check every affected URL before atomically making this version public.
       for (const path of pages(visible)) {
         const html = await renderPage(path, visible)
@@ -193,9 +200,13 @@ export class Portfolio extends DurableObject {
       if (!(await this.access.session(request, url))) reject('Sign in again to publish.', 401)
       this.ctx.storage.transactionSync(() => {
         this.version(snapshot.version)
-        this.write('previous', this.read('live') || getSeed())
+        this.releasePhotos(
+          [...photoIds(this.read('previous')), ...removedIds(snapshot)],
+          [live, snapshot],
+        )
+        this.write('previous', live)
         this.write('live', {
-          ...snapshot,
+          library: snapshot.library,
           version: crypto.randomUUID(),
           publishedAt: new Date().toISOString(),
         })

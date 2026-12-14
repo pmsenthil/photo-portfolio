@@ -104,7 +104,12 @@
               </div>
             </div>
             <p id="summary"></p>
-            <div id="grid"></div>
+            <details id="removed" hidden>
+              <summary></summary>
+              <small>Restore photos here before you publish.</small>
+              <div id="removed-list"></div>
+            </details>
+            <div id="grid" aria-label="Album photos" role="list"></div>
           </section>
         </div>
         <footer>
@@ -114,6 +119,50 @@
         </footer>
       </section>
     </main>
+    <template id="photo-tile">
+      <div class="tile" role="listitem">
+        <button class="picture">
+          <img alt="" draggable="false" loading="lazy" />
+          <span class="caption">
+            <span class="number"></span>
+            <strong></strong>
+            <span class="flag"></span>
+          </span>
+        </button>
+        <div class="photo-tools">
+          <button class="text move">
+            <svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true">
+              <circle cx="3" cy="3" r="1.5" />
+              <circle cx="9" cy="3" r="1.5" />
+              <circle cx="3" cy="9" r="1.5" />
+              <circle cx="9" cy="9" r="1.5" />
+              <circle cx="3" cy="15" r="1.5" />
+              <circle cx="9" cy="15" r="1.5" />
+            </svg>
+            Move
+          </button>
+          <button class="text edit-photo">Edit</button>
+          <button class="text remove-photo">Remove</button>
+        </div>
+      </div>
+    </template>
+    <dialog id="organize" aria-labelledby="organize-title" aria-describedby="organize-hint">
+      <form id="organize-form">
+        <div class="dialog-head">
+          <h2 id="organize-title"></h2>
+          <button type="button" class="text" id="organize-cancel" autofocus>Cancel</button>
+        </div>
+        <img id="organize-image" alt="" />
+        <p id="organize-name"></p>
+        <p id="organize-hint"></p>
+        <label id="position-label">
+          <span></span>
+          <input type="number" id="position" inputmode="numeric" min="1" step="1" required />
+        </label>
+        <p role="alert" id="organize-error"></p>
+        <button type="submit" class="primary large" id="organize-save"></button>
+      </form>
+    </dialog>
     <dialog id="dialog" aria-labelledby="edit-title">
       <form id="edit">
         <div class="dialog-head">
@@ -188,6 +237,7 @@
           <progress id="progress" aria-label="Upload progress" hidden></progress>
           <p id="feedback" role="status"></p>
           <button type="submit" class="primary large" id="save">Save draft</button>
+          <button type="button" class="text" id="remove-current" hidden>Remove photo</button>
         </div>
       </form>
     </dialog>

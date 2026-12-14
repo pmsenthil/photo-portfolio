@@ -7,8 +7,10 @@ An Astro portfolio for PMSenthilkumar. The photographer can update the website d
 1. Open [Portfolio Studio](https://pmsenthilphotography.com/studio/) and enter the private Studio key. Choose **Stay signed in** only on a personal device.
 2. Choose a collection or select **New album**. Choose **Add photos** and select one or more images. Review the titles, remove any extras and optionally mark one photo as the cover to feature it on the homepage.
 3. Save the selection to your draft. Keep Studio open until it finishes. If an upload fails, the photos already saved stay in your draft. Retry the remaining files or close the dialog. Select a thumbnail to add a caption, screen reader description, place or camera details. Use **Edit album** for the collection and **Edit profile** for the biography and contact email.
-4. Open **Preview draft**. Return to Studio and select **Publish** and then **Publish to website** to make all saved changes public.
-5. To undo the most recent publication, choose **Restore previous version**, review the draft and publish it. **Discard draft** removes all unpublished changes. Sign out after using a shared device.
+4. To change the order within an album, drag a thumbnail or its **Move** handle. You can also select **Move** and enter a position. The first visible photo is the cover.
+5. To take a photo out of the album, select **Remove** and confirm **Remove from album**. To undo it before publishing, expand **Removed photos** in the same album and choose **Restore**. If you remove the last photo in an existing public album, its link stays available with a “No photos yet” message. You can also hide the album in **Edit album**.
+6. Moves and removals save to your private draft automatically. Open **Preview draft**. Return to Studio and select **Publish** and then **Publish to website** to make all saved changes public.
+7. To undo the most recent publication, choose **Restore previous version**, review the draft and publish it. **Discard draft** removes all unpublished changes. Sign out after using a shared device.
 
 The browser creates resized JPEG copies before uploading. Keep originals backed up separately. Place names, camera details, titles and captions you enter will become public when you publish. Hiding a photo takes it out of the gallery. It cannot recall copies someone already saved or remove files from Git history.
 

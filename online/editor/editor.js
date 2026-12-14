@@ -6,6 +6,8 @@ const editor = byId('dialog'),
   photo = byId('photo'),
   single = byId('picture-fields'),
   batch = byId('batch-fields'),
+  grid = byId('grid'),
+  organizer = byId('organize'),
   submit = byId('save')
 let state,
   active,
@@ -17,10 +19,10 @@ let state,
   objectURL,
   toastTimer
 const busyText = 'Please wait…'
-function note(message) {
+function note(message, duration = 6000) {
   byId('toast').textContent = message
   clearTimeout(toastTimer)
-  if (message) toastTimer = setTimeout(() => note(''), 6000)
+  if (message) toastTimer = setTimeout(() => note(''), duration)
 }
 function clearPreview() {
   if (objectURL) URL.revokeObjectURL(objectURL)
@@ -38,11 +40,14 @@ function clearPreview() {
   submit.disabled = false
 }
 function lock(message = '') {
+  cancelDrag()
+  if (organizer.open) organizer.close()
   if (editor.open) editor.close()
   clearPreview()
   state = active = current = null
   form.reset()
-  byId('grid').replaceChildren()
+  grid.replaceChildren()
+  byId('removed-list').replaceChildren()
   byId('albums').replaceChildren()
   byId('mobile').replaceChildren()
   for (const id of ['album-title', 'description', 'summary']) byId(id).textContent = ''
@@ -89,7 +94,9 @@ function element(tag, text, cls) {
   return el
 }
 function render(result, target) {
+  cancelDrag()
   const previous = target || result.active || active?.key
+  if (active?.key !== previous) byId('removed').open = false
   state = result
   const { albums } = state.library
   active = albums.find((a) => a.key === previous) || albums[0]
@@ -123,22 +130,70 @@ function render(result, target) {
   const count = active.photos.length
   byId('summary').textContent =
     (active.hidden ? 'Album hidden · ' : '') +
-    (count
-      ? count + (count === 1 ? ' photograph' : ' photographs') + ' · Select a photograph to edit it.'
-      : 'Choose Add photos to start this album.')
-  byId('grid').replaceChildren(
-    ...active.photos.map((p) => {
-      const button = element('button')
+    (count > 1
+      ? count +
+        ' photos · ' +
+        (matchMedia('(pointer: coarse)').matches
+          ? 'Drag the Move handle or tap it to choose a position.'
+          : 'Drag a photo or click Move to reorder.') +
+        ' The first visible photo is the cover.'
+      : count
+        ? '1 photo · Select the photo to edit it.'
+        : 'Choose Add photos to start this album.')
+  const removed = (state.removed || []).filter((item) => item.key === active.key)
+  byId('removed').hidden = !removed.length
+  if (!removed.length) byId('removed').open = false
+  byId('removed').querySelector('summary').textContent = 'Removed photos (' + removed.length + ')'
+  byId('removed-list').replaceChildren(
+    ...removed.map(({ photo }) => {
+      const row = element('div')
       const img = element('img')
-      img.src = p.thumb
       img.alt = ''
       img.loading = 'lazy'
-      const status = p.hidden ? 'Hidden · ' : p === cover ? 'Cover · ' : ''
-      button.append(img, element('strong', p.title), element('small', status + 'Edit photograph'))
-      button.onclick = () => openForm('picture', p)
-      return button
+      img.src = photo.thumb
+      const restore = element('button', 'Restore', 'text')
+      restore.setAttribute('aria-label', 'Restore ' + photo.title)
+      restore.onclick = () => saveArrangement('reinstate', photo)
+      row.append(img, element('span', photo.title), restore)
+      return row
     }),
   )
+  // Keep loaded thumbnails when only the order or draft status changes.
+  const existing = new Map(Array.from(grid.children, (tile) => [tile.dataset.photo, tile]))
+  grid.replaceChildren(
+    ...active.photos.map((p, i) => {
+      const tile = existing.get(p.id) || byId('photo-tile').content.firstElementChild.cloneNode(true)
+      tile.dataset.photo = p.id
+      const image = tile.querySelector('img')
+      if (image.getAttribute('src') !== p.thumb) image.src = p.thumb
+      tile.querySelector('strong').textContent = p.title
+      tile.querySelector('strong').title = p.title
+      const flag = p.hidden ? 'Hidden' : p === cover ? 'Cover' : ''
+      markPosition(tile, i, flag)
+      const control = (selector, label, handler) => {
+        const button = tile.querySelector(selector)
+        button.setAttribute('aria-label', label + ' ' + p.title)
+        button.onclick = handler
+        return button
+      }
+      const edit = () => openForm('picture', p)
+      control('.picture', 'Edit photo ' + (i + 1) + (flag ? ', ' + flag : '') + ',', edit)
+      control('.edit-photo', 'Edit', edit)
+      control('.remove-photo', 'Remove', () => organize('remove', p))
+      const move = control('.move', 'Move', () => organize('move', p))
+      move.hidden = count < 2
+      tile.onpointerdown = null
+      if (count > 1) {
+        move.title = 'Drag to reorder or click to choose a position'
+        tile.onpointerdown = (event) => startDrag(event, tile, p, i)
+      }
+      return tile
+    }),
+  )
+}
+function markPosition(tile, index, flag) {
+  tile.querySelector('.number').textContent = String(index + 1).padStart(2, '0')
+  tile.querySelector('.flag').textContent = flag
 }
 const forms = {
   upload: ['Add photos', 'picture'],
@@ -167,6 +222,7 @@ const forms = {
 }
 function openForm(kind, record = {}) {
   if (saving) return
+  note('')
   action = kind
   current = record
   form.reset()
@@ -174,6 +230,10 @@ function openForm(kind, record = {}) {
   const [title, type, confirmation, button] = forms[kind]
   byId('edit-title').textContent = title
   byId('confirm').textContent = confirmation || ''
+  if (kind === 'publish' && state.removed?.length)
+    byId('confirm').textContent +=
+      ' This will also remove ' + countPhotos(state.removed.length) + ' from your albums.'
+  byId('remove-current').hidden = kind !== 'picture'
   byId('feedback').textContent = ''
   byId('save').textContent = button || 'Save draft'
   form.querySelector('details').open = false
@@ -457,6 +517,256 @@ async function saveBatch() {
     batch.disabled = batch.hidden
     progress.hidden = true
   }
+}
+
+function organize(kind, p) {
+  if (saving) return
+  note('')
+  const move = kind === 'move'
+  const position = byId('position')
+  position.disabled = byId('position-label').hidden = !move
+  position.max = active.photos.length
+  position.value = active.photos.indexOf(p) + 1
+  byId('position-label').querySelector('span').textContent =
+    'Position in album (1–' + position.max + ')'
+  byId('organize-title').textContent = move ? 'Move photo' : 'Remove photo?'
+  byId('organize-name').textContent = p.title + ' · ' + active.title
+  byId('organize-image').src = p.thumb
+  byId('organize-error').textContent = ''
+  const last =
+    !active.hidden && !p.hidden && !active.photos.some((other) => other !== p && !other.hidden)
+  byId('organize-hint').textContent = move
+    ? 'The first visible photo is the album cover.'
+    : (last ? 'This leaves the album empty. ' : '') +
+      'You can restore this photo under Removed photos until you publish.'
+  byId('organize-save').textContent = move ? 'Move photo' : 'Remove from album'
+  byId('organize-form').onsubmit = (e) => {
+    e.preventDefault()
+    saveArrangement(kind, p, move ? position.valueAsNumber - 1 : undefined)
+  }
+  organizer.showModal()
+  if (move) {
+    position.focus()
+    position.select()
+  }
+}
+byId('remove-current').onclick = () => organize('remove', current)
+byId('organize-cancel').onclick = () => organizer.close()
+organizer.oncancel = (event) => {
+  if (saving) event.preventDefault()
+}
+organizer.onclose = () => {
+  byId('organize-form').onsubmit = null
+  byId('organize-image').removeAttribute('src')
+  byId('organize-name').textContent = ''
+}
+
+async function saveArrangement(kind, p, position) {
+  if (saving || !state) return
+  const source = active.photos.indexOf(p)
+  if (kind === 'move' && source === position) {
+    if (organizer.open) organizer.close()
+    return
+  }
+  saving = true
+  const workspace = byId('workspace')
+  workspace.inert = true
+  workspace.setAttribute('aria-busy', 'true')
+  byId('organize-save').disabled = byId('organize-cancel').disabled = true
+  byId('organize-error').textContent = ''
+  let focus
+  try {
+    const result = await request('save', {
+      action: kind,
+      key: active.key,
+      version: state.version,
+      id: p.id,
+      position,
+    })
+    if (organizer.open) organizer.close()
+    if (editor.open) editor.close()
+    render(result)
+    const index =
+      kind === 'remove'
+        ? Math.min(source, active.photos.length - 1)
+        : active.photos.findIndex((item) => item.id === p.id)
+    focus =
+      grid.children[index]?.querySelector(kind === 'move' ? '.move' : '.picture') || byId('upload')
+    note(
+      kind === 'move'
+        ? 'Draft saved · Position ' + (index + 1) + ' of ' + active.photos.length
+        : kind === 'remove'
+          ? 'Photo removed from draft.'
+          : 'Photo restored to draft.',
+      2800,
+    )
+  } catch (error) {
+    if (!state) return
+    if (organizer.open) byId('organize-error').textContent = error.message
+    else {
+      render(state, active.key)
+      note(error.message)
+    }
+  } finally {
+    saving = false
+    workspace.inert = false
+    workspace.removeAttribute('aria-busy')
+    byId('organize-save').disabled = byId('organize-cancel').disabled = false
+    focus?.focus({ preventScroll: true })
+    focus?.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+// Mouse users can drag the image itself. On a touchscreen only the handle
+// captures the gesture so the rest of the album still scrolls normally.
+let drag
+function startDrag(event, tile, p, index) {
+  if (drag || saving || !event.isPrimary || event.button !== 0) return
+  const handle = event.target.closest('.move')
+  if (!handle && (event.pointerType !== 'mouse' || !event.target.closest('.picture'))) return
+  const { clientX: x, clientY: y, pointerId } = event
+  const listeners = new AbortController()
+  const options = { signal: listeners.signal }
+  drag = { tile, pointerId, index, target: index, listeners, x, y }
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerId !== pointerId) return
+      if (!drag.ghost) {
+        if (Math.hypot(e.clientX - x, e.clientY - y) < 6) return
+        note('')
+        grid.setPointerCapture(pointerId)
+        const ghost = element('img', '', 'drag-preview')
+        ghost.src = p.thumb
+        ghost.alt = ''
+        document.body.append(ghost)
+        drag.ghost = ghost
+        drag.tiles = Array.from(grid.children)
+        const rect = tile.getBoundingClientRect()
+        const style = getComputedStyle(grid)
+        const gap = parseFloat(style.columnGap)
+        drag.dx = rect.width + gap
+        drag.dy = rect.height + parseFloat(style.rowGap)
+        drag.columns = Math.max(1, Math.round((grid.clientWidth + gap) / drag.dx))
+        drag.offsetX = gap / 2
+        drag.offsetY = parseFloat(style.rowGap) / 2
+        grid.classList.add('dragging')
+        tile.classList.add('lifted')
+        drag.frame = requestAnimationFrame(scrollDrag)
+      }
+      drag.x = e.clientX
+      drag.y = e.clientY
+      placeDrag()
+    },
+    options,
+  )
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (e.pointerId !== pointerId) return
+      if (!drag.ghost) return cancelDrag()
+      drag.x = e.clientX
+      drag.y = e.clientY
+      placeDrag()
+      const { target, outside, tiles } = drag
+      cancelDrag(!outside && target !== index)
+      if (outside || target === index) return
+      grid.insertBefore(tile, target < index ? tiles[target] : tiles[target].nextSibling)
+      saveArrangement('move', p, target)
+    },
+    options,
+  )
+  const lost = (e) => {
+    if (e.pointerId === pointerId) cancelDrag()
+  }
+  window.addEventListener('pointercancel', lost, options)
+  grid.addEventListener(
+    'lostpointercapture',
+    (e) => {
+      if (e.target === grid) lost(e)
+    },
+    options,
+  )
+  window.addEventListener('blur', () => cancelDrag(), options)
+  const initialWidth = innerWidth
+  window.addEventListener(
+    'resize',
+    () => {
+      if (innerWidth !== initialWidth) cancelDrag()
+    },
+    options,
+  )
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape') cancelDrag()
+    },
+    options,
+  )
+}
+function placeDrag() {
+  const { ghost, tiles, x, y, dx, dy, columns, index } = drag
+  const bounds = grid.getBoundingClientRect()
+  drag.outside =
+    x < bounds.left - 12 || x > bounds.right + 12 || y < bounds.top - 12 || y > bounds.bottom + 12
+  ghost.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%, -50%)'
+  ghost.classList.toggle('outside', drag.outside)
+  const col = Math.max(0, Math.min(columns - 1, Math.floor((x - bounds.left + drag.offsetX) / dx)))
+  const row = Math.max(0, Math.floor((y - bounds.top + drag.offsetY) / dy))
+  const target = drag.outside ? index : Math.min(tiles.length - 1, row * columns + col)
+  if (drag.target === target) return
+  // Preview the new slots without changing the focus order or saving on every move.
+  drag.target = target
+  const preview = active.photos.slice()
+  preview.splice(target, 0, preview.splice(index, 1)[0])
+  const cover = preview.find((p) => !p.hidden)
+  tiles.forEach((item, i) => {
+    const to =
+      i === index ? target : i > index && i <= target ? i - 1 : i < index && i >= target ? i + 1 : i
+    const left = ((to % columns) - (i % columns)) * dx
+    const top = (Math.floor(to / columns) - Math.floor(i / columns)) * dy
+    const transform = i === to ? '' : 'translate(' + left + 'px,' + top + 'px)'
+    if (!transform && !item.style.transform) return
+    item.style.transform = transform
+    markPosition(item, to, preview[to].hidden ? 'Hidden' : preview[to] === cover ? 'Cover' : '')
+  })
+}
+function scrollDrag() {
+  const edge = 72
+  const speed = Math.max(0, drag.y - innerHeight + edge) - Math.max(0, edge - drag.y)
+  if (speed) {
+    // Stop at the first or last row so the drop target stays under the pointer.
+    const rect = grid.getBoundingClientRect()
+    const room = speed < 0 ? -rect.top : rect.bottom - innerHeight
+    const step = Math.min(18, Math.ceil(Math.abs(speed) / 4), Math.floor(room))
+    if (step > 0 && drag.x >= rect.left && drag.x <= rect.right) {
+      window.scrollBy(0, Math.sign(speed) * step)
+      placeDrag()
+    }
+  }
+  drag.frame = requestAnimationFrame(scrollDrag)
+}
+function cancelDrag(dropped = false) {
+  if (!drag) return
+  const { listeners, frame, tile, tiles, ghost, pointerId } = drag
+  listeners.abort()
+  drag = null
+  if (!ghost) return
+  cancelAnimationFrame(frame)
+  ghost.remove()
+  grid.classList.remove('dragging')
+  tile.classList.remove('lifted')
+  const cover = active.photos.find((p) => !p.hidden)
+  tiles.forEach((item, i) => {
+    item.style.transform = ''
+    const p = active.photos[i]
+    if (!dropped) markPosition(item, i, p.hidden ? 'Hidden' : p === cover ? 'Cover' : '')
+  })
+  if (grid.hasPointerCapture(pointerId)) grid.releasePointerCapture(pointerId)
+  // Safari can send a click on the original button after a drag.
+  const block = (e) => e.stopImmediatePropagation()
+  grid.addEventListener('click', block, true)
+  setTimeout(() => grid.removeEventListener('click', block, true), 0)
 }
 
 byId('mobile').onchange = (e) => render(state, e.target.value)

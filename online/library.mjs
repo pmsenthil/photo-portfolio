@@ -39,14 +39,20 @@ export function visibleLibrary(library) {
       })),
   }
 }
-export function validatePublication(library) {
+export function validatePublication(library, published) {
   const publicData = visibleLibrary(library)
   if (!publicData.albums.length) reject('Keep at least one collection visible.')
-  const empty = publicData.albums.find((a) => !a.photos.length)
+  // Existing collections have a public URL and an empty-gallery view. Removing
+  // the last photo keeps that link working. New albums still need a first photo.
+  if (!publicData.albums.some((a) => a.photos.length)) reject('Keep at least one photograph visible.')
+  const empty = publicData.albums.find(
+    (a) => !a.photos.length && !published?.albums.some((old) => old.key === a.key && !old.hidden),
+  )
   if (empty) reject('Add a visible photograph to “' + empty.title + '” or hide the empty album first.')
   return publicData
 }
-export function applyChange(library, data, image) {
+export function applyChange(snapshot, data, image) {
+  const { library } = snapshot
   const album = library.albums.find((a) => a.key === data.key)
   if (data.action === 'profile') {
     const email = field(data.email, 240, true)
@@ -75,7 +81,36 @@ export function applyChange(library, data, image) {
     return key
   }
   if (!album) reject('Choose a collection first.')
-  if (data.action === 'album') {
+  if (data.action === 'remove' || data.action === 'move') {
+    const from = album.photos.findIndex((p) => p.id === data.id)
+    if (from === -1) reject('Choose a photograph in this album.')
+    if (data.action === 'move') {
+      const to = data.position
+      if (!Number.isInteger(to) || to < 0 || to >= album.photos.length)
+        reject('Choose a position in this album.')
+      const [photo] = album.photos.splice(from, 1)
+      album.photos.splice(to, 0, photo)
+    } else {
+      // Keep removed records outside the renderable library. Count other empty
+      // slots so several removals can be undone in any order.
+      const removed = (snapshot.removed ??= [])
+      let position = from
+      for (const item of removed) {
+        if (item.key === album.key && item.position <= position) position++
+      }
+      const [photo] = album.photos.splice(from, 1)
+      removed.push({ key: album.key, position, photo })
+      removed.sort((a, b) => a.position - b.position)
+    }
+  } else if (data.action === 'reinstate') {
+    const removed = snapshot.removed || []
+    const index = removed.findIndex((r) => r.key === album.key && r.photo.id === data.id)
+    if (index === -1) reject('Choose a removed photo from this album.')
+    const [item] = removed.splice(index, 1)
+    const earlier = removed.slice(0, index).filter((r) => r.key === album.key).length
+    album.photos.splice(item.position - earlier, 0, item.photo)
+    if (!removed.length) delete snapshot.removed
+  } else if (data.action === 'album') {
     album.title = field(data.title, 90, true)
     album.description = field(data.description, 800)
     album.hidden = data.hidden === true
@@ -90,7 +125,11 @@ export function applyChange(library, data, image) {
       if (!photo) reject('Choose a photograph again.')
     }
     Object.assign(photo, caption(data), { hidden: data.hidden === true })
-    if (data.cover === true && !photo.hidden) {
+    if (
+      data.cover === true &&
+      !photo.hidden &&
+      (data.action === 'upload' || album.photos.find((p) => !p.hidden) !== photo)
+    ) {
       album.photos.splice(album.photos.indexOf(photo), 1)
       album.photos.unshift(photo)
     }
