@@ -98,30 +98,70 @@ export function applyChange(library, data, image) {
   return album.key
 }
 
-// Check the encoding and actual dimensions of each new, canvas-produced JPEG.
-// Refuse camera metadata, comments, non-JPEG data and out-of-range dimensions.
-function dimensions(buffer) {
-  const bytes = new DataView(buffer)
-  const int = (offset) => bytes.getUint16(offset)
-  const fail = () => reject('Use a single photograph that your browser can display.')
-  if (bytes.byteLength < 64 || int(0) !== 0xffd8 || int(bytes.byteLength - 2) !== 0xffd9) fail()
-  let result
-  for (let at = 2; at + 4 < bytes.byteLength; ) {
+function invalidJpeg() {
+  reject('Studio could not read the web copy. Try exporting the photo as a JPG and uploading it again.')
+}
+
+// Escaped FF bytes and restart markers belong to the compressed pixels. Other
+// markers end a scan, including when another scan follows in a progressive JPEG.
+function scanEnd(bytes, start) {
+  let at = start
+  while ((at = bytes.indexOf(0xff, at)) !== -1) {
+    const next = bytes[at + 1]
+    if (next === 0 || (next >= 0xd0 && next <= 0xd7)) at += 2
+    else if (at > start) return at
+    else invalidJpeg()
+  }
+  invalidJpeg()
+}
+
+// Safari adds EXIF and Photoshop records even to a blank canvas. Strip APP1
+// (EXIF/XMP), APP13 (IPTC) and comments from every web copy before storage.
+// Keep the compressed pixels and color profile intact, without a second encode.
+function cleanJpeg(buffer) {
+  const bytes = new Uint8Array(buffer)
+  const view = new DataView(buffer)
+  const int = (offset) => view.getUint16(offset)
+  const end = bytes.length - 2
+  if (bytes.length < 64 || int(0) !== 0xffd8 || int(end) !== 0xffd9) invalidJpeg()
+  let width,
+    height,
+    scanned = false
+  let kept = 2
+  for (let at = 2; at < end; ) {
+    if (bytes[at] !== 0xff) invalidJpeg()
+    if (bytes[at + 1] === 0xff) {
+      at++ // marker padding
+      continue
+    }
+    if (at + 4 > end) invalidJpeg()
     const marker = int(at),
       n = int(at + 2)
-    if (n < 2 || at + 2 + n > bytes.byteLength || marker < 0xff00) fail()
-    if (marker === 0xffe1 || marker === 0xffed || marker === 0xfffe) fail()
+    let next = at + 2 + n
+    if (n < 2 || next > end) invalidJpeg()
     if (marker === 0xffc0 || marker === 0xffc2) {
-      if (n < 8 || result) fail()
-      const width = int(at + 7),
-        height = int(at + 5)
-      if (!width || !height || Math.max(width, height) > 3000) fail()
-      result = { width, height }
+      if (width || n < 11 || n !== 8 + 3 * bytes[at + 9]) invalidJpeg()
+      width = int(at + 7)
+      height = int(at + 5)
+      if (!width || !height || Math.max(width, height) > 3000) invalidJpeg()
+    } else if (marker === 0xffda) {
+      if (!width || n < 8 || n !== 6 + 2 * bytes[at + 4]) invalidJpeg()
+      next = scanEnd(bytes, next)
+      scanned = true
+    } else if (marker === 0xffe1 || marker === 0xffed || marker === 0xfffe) {
+      at = next
+      continue
+    } else if (!(marker >= 0xffe0 && marker <= 0xffef) && ![0xffc4, 0xffdb, 0xffdd].includes(marker)) {
+      invalidJpeg()
     }
-    if (marker === 0xffda && result) return result
-    at += n + 2
+    if (kept !== at) bytes.copyWithin(kept, at, next)
+    kept += next - at
+    at = next
   }
-  fail()
+  if (!scanned) invalidJpeg()
+  if (kept === end) return { width, height, bytes: buffer }
+  bytes.copyWithin(kept, end)
+  return { width, height, bytes: buffer.slice(0, kept + 2) }
 }
 
 export async function parseUpload(form) {
@@ -131,8 +171,7 @@ export async function parseUpload(form) {
     filesBySize = []
   for (const file of files) {
     if (file?.type !== 'image/jpeg' || file.size > 6_000_000) reject('Try a smaller JPG file.')
-    const bytes = await file.arrayBuffer()
-    const { width, height } = dimensions(bytes)
+    const { width, height, bytes } = cleanJpeg(await file.arrayBuffer())
     filesBySize.push({ width, height, bytes, url: '/media/' + id + '/' + width + '.jpg' })
   }
   filesBySize.sort((a, b) => a.width - b.width)
