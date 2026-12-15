@@ -45,6 +45,7 @@ function lock(message = '') {
   cancelDrag()
   if (organizer.open) organizer.close()
   if (editor.open) editor.close()
+  if (byId('bookings').open) byId('bookings').close()
   clearPreview()
   state = active = current = null
   form.reset()
@@ -156,6 +157,7 @@ function renderAlbums(albums) {
 }
 function render(result, target) {
   cancelDrag()
+  if ('bookingRequests' in result) bookingBadge(result.bookingRequests)
   const previous = target || result.active || active?.key
   if (active?.key !== previous) byId('removed').open = false
   state = result
@@ -1001,3 +1003,225 @@ window.addEventListener('pageshow', (event) => {
   if (event.persisted) resume()
 })
 resume()
+
+// ---------------------------------------------------------------------------
+// Bookings: customer requests, the photographer's own events and weekly hours.
+// These save straight to the live website (no draft), separately from photos.
+const dialogBookings = byId('bookings')
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+let bookingData = null
+const clock = (m) => {
+  const h = Math.floor(m / 60) % 24
+  return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' AM' : ' PM')
+}
+const toInput = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
+const fromInput = (v) => {
+  const [h, m] = String(v).split(':').map(Number)
+  return h * 60 + m
+}
+const longDate = (d) =>
+  new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+function bookingBadge(count) {
+  const badge = byId('booking-badge')
+  badge.hidden = !count
+  badge.textContent = count || ''
+  badge.setAttribute('aria-label', count + ' new booking request' + (count === 1 ? '' : 's'))
+}
+function showTab(name) {
+  for (const t of ['requests', 'events', 'hours']) {
+    byId('tab-' + t).setAttribute('aria-selected', String(t === name))
+    byId('panel-' + t).hidden = t !== name
+  }
+}
+for (const t of ['requests', 'events', 'hours']) byId('tab-' + t).onclick = () => showTab(t)
+async function changeBooking(change, button) {
+  if (button) button.disabled = true
+  try {
+    renderBookings(await request('booking', change))
+    return true
+  } catch (err) {
+    if (err.status === 409 && change.kind === 'decide' && change.decision === 'accept') {
+      if (confirm(err.message + '\n\nAccept anyway?')) return changeBooking({ ...change, force: true }, button)
+    } else note(err.message)
+    return false
+  } finally {
+    if (button) button.disabled = false
+  }
+}
+function confirmationEmail(b) {
+  const when = longDate(b.date) + ', ' + clock(b.start) + ' – ' + clock(b.start + b.minutes)
+  const subject = 'Your ' + b.type.toLowerCase() + ' booking is confirmed'
+  const text =
+    'Hi ' + b.name.split(' ')[0] + ',\n\nThank you for booking with PM Senthil Photography. ' +
+    'Your ' + b.type.toLowerCase() + ' session is confirmed for ' + when + (b.place ? ' at ' + b.place : '') +
+    '.\n\nI look forward to working with you.\n\nPM Senthil'
+  return 'mailto:' + b.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text)
+}
+function bookingCard(b) {
+  const card = element('article', '', 'booking-card ' + b.status)
+  const head = element('div', '', 'booking-when')
+  head.append(
+    element('strong', longDate(b.date)),
+    element('span', clock(b.start) + ' – ' + clock(b.start + b.minutes) + ' · ' + b.hours + (b.hours === 1 ? ' hour' : ' hours')),
+    element('span', { pending: 'New request', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled' }[b.status], 'pill'),
+  )
+  const who = element('div', '', 'booking-who')
+  const mail = element('a', b.email)
+  mail.href = 'mailto:' + b.email
+  const tel = element('a', b.phone)
+  tel.href = 'tel:' + b.phone.replace(/[^\d+]/g, '')
+  who.append(element('p', b.type + ' · ' + b.name, 'booking-type'), mail, tel)
+  if (b.place) who.append(element('p', 'Location: ' + b.place))
+  if (b.notes) who.append(element('p', b.notes, 'booking-notes'))
+  who.append(element('small', 'Requested ' + new Date(b.created).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })))
+  const actions = element('div', '', 'booking-actions')
+  const button = (label, cls, fn) => {
+    const btn = element('button', label, cls)
+    btn.type = 'button'
+    btn.onclick = () => fn(btn)
+    actions.append(btn)
+  }
+  if (b.status === 'pending') {
+    button('Accept', 'primary', (btn) => changeBooking({ kind: 'decide', id: b.id, decision: 'accept' }, btn))
+    button('Decline', 'text', (btn) => {
+      if (confirm('Decline this request from ' + b.name + '? The time becomes available again.'))
+        changeBooking({ kind: 'decide', id: b.id, decision: 'decline' }, btn)
+    })
+  } else if (b.status === 'confirmed') {
+    const email = element('a', 'Email confirmation ↗', 'button')
+    email.href = confirmationEmail(b)
+    actions.append(email)
+    button('Cancel booking', 'text', (btn) => {
+      if (confirm('Cancel the booking for ' + b.name + ' on ' + longDate(b.date) + '? The time becomes available again.'))
+        changeBooking({ kind: 'decide', id: b.id, decision: 'cancel' }, btn)
+    })
+  } else {
+    button('Delete', 'text', (btn) => {
+      if (confirm('Delete this request and the customer’s details permanently?'))
+        changeBooking({ kind: 'delete', id: b.id }, btn)
+    })
+  }
+  card.append(head, who, actions)
+  return card
+}
+function renderBookings(data) {
+  bookingData = data
+  bookingBadge(data.pending)
+  const list = byId('booking-list')
+  const groups = [
+    ['New requests', data.bookings.filter((b) => b.status === 'pending')],
+    ['Upcoming confirmed', data.bookings.filter((b) => b.status === 'confirmed' && b.date >= data.today)],
+    ['Past, declined and cancelled', data.bookings.filter((b) => b.status !== 'pending' && !(b.status === 'confirmed' && b.date >= data.today)).reverse()],
+  ]
+  list.replaceChildren()
+  for (const [title, items] of groups) {
+    if (!items.length && title !== 'New requests') continue
+    list.append(element('h3', title + (items.length ? ' (' + items.length + ')' : ''), 'booking-group'))
+    if (!items.length) list.append(element('p', 'No new requests right now.', 'booking-tip'))
+    for (const b of items) list.append(bookingCard(b))
+  }
+  // My events
+  const events = byId('event-list')
+  events.replaceChildren(element('h3', data.events.length ? 'Coming up' : 'No events added yet.', 'booking-group'))
+  for (const e of data.events) {
+    const row = element('div', '', 'event-row')
+    const allDay = e.start === 0 && e.finish === 1440
+    row.append(
+      element('strong', longDate(e.date)),
+      element('span', allDay ? 'All day' : clock(e.start) + ' – ' + clock(e.finish)),
+      element('span', e.title),
+    )
+    const remove = element('button', 'Remove', 'text')
+    remove.type = 'button'
+    remove.onclick = () => changeBooking({ kind: 'remove-event', id: e.id }, remove)
+    row.append(remove)
+    events.append(row)
+  }
+  // Hours & settings
+  const s = data.settings
+  const f = byId('hours-form')
+  f.elements.open.checked = s.open
+  for (const k of ['notice', 'horizon', 'minHours', 'maxHours', 'buffer']) f.elements[k].value = s[k]
+  f.elements.types.value = s.types.join('\n')
+  const week = byId('week')
+  week.replaceChildren(
+    ...days.map((day, i) => {
+      const row = element('div', '', 'day-row')
+      const label = element('label', '', 'check')
+      const box = element('input')
+      box.type = 'checkbox'
+      box.name = 'day' + i
+      box.checked = !!s.week[i]
+      label.append(box, ' ' + day)
+      const from = element('input')
+      const to = element('input')
+      for (const [input, value, name] of [
+        [from, s.week[i]?.[0] ?? 540, 'from' + i],
+        [to, s.week[i]?.[1] ?? 1260, 'to' + i],
+      ]) {
+        input.type = 'time'
+        input.step = 900
+        input.name = name
+        input.value = toInput(value)
+        input.disabled = !box.checked
+        input.setAttribute('aria-label', day + (input === from ? ' opening time' : ' closing time'))
+      }
+      box.onchange = () => (from.disabled = to.disabled = !box.checked)
+      row.append(label, from, element('span', 'to'), to)
+      return row
+    }),
+  )
+}
+async function openBookings() {
+  try {
+    renderBookings(await request('bookings'))
+    if (!dialogBookings.open) dialogBookings.showModal()
+  } catch (err) {
+    note(err.message)
+  }
+}
+byId('open-bookings').onclick = openBookings
+byId('close-bookings').onclick = () => dialogBookings.close()
+const eventForm = byId('event-form')
+eventForm.elements.allDay.onchange = () => (byId('event-times').hidden = eventForm.elements.allDay.checked)
+eventForm.onsubmit = async (event) => {
+  event.preventDefault()
+  const f = eventForm.elements
+  const ok = await changeBooking(
+    {
+      kind: 'event',
+      title: f.title.value,
+      date: f.date.value,
+      allDay: f.allDay.checked,
+      start: fromInput(f.start.value),
+      finish: fromInput(f.finish.value),
+    },
+    eventForm.querySelector('button[type=submit]'),
+  )
+  if (ok) {
+    f.title.value = ''
+    note('Added to your calendar. Customers can no longer book that time.')
+  }
+}
+byId('hours-form').onsubmit = async (event) => {
+  event.preventDefault()
+  const f = event.target.elements
+  const settings = {
+    open: f.open.checked,
+    week: days.map((_, i) => (f['day' + i].checked ? [fromInput(f['from' + i].value), fromInput(f['to' + i].value)] : null)),
+    notice: Number(f.notice.value),
+    horizon: Number(f.horizon.value),
+    minHours: Number(f.minHours.value),
+    maxHours: Number(f.maxHours.value),
+    buffer: Number(f.buffer.value),
+    types: f.types.value.split('\n').map((t) => t.trim()).filter(Boolean),
+  }
+  if (await changeBooking({ kind: 'settings', settings }, event.target.querySelector('button[type=submit]')))
+    note('Hours and settings saved. The booking page is updated.')
+}

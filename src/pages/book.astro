@@ -1,0 +1,126 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import Icon from '../components/Icon.astro'
+import { exhibition } from '../lib/photos'
+import { serviceArea } from '../site.config'
+const { profile } = exhibition(Astro.locals)
+---
+
+<BaseLayout
+  title="Book a session"
+  description={'Request a photography session with ' + profile.name + '. ' + serviceArea.long}
+>
+  <article class="booking" data-booking>
+    <header class="booking-head">
+      <p class="eyebrow">Book a session</p>
+      <h1>Let’s plan your <em>day.</em></h1>
+      <p class="area"><Icon name="pin" size={20} /> {serviceArea.long}</p>
+      <p class="booking-intro">
+        Choose a date and start time, tell me a little about your event, and send your request. I’ll
+        confirm by email or phone.
+      </p>
+    </header>
+
+    <noscript>
+      <p class="booking-note">
+        Online booking needs JavaScript. You can also email{' '}
+        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>.
+      </p>
+    </noscript>
+
+    <div class="booking-steps js-only">
+      <section class="booking-calendar" aria-labelledby="pick-date">
+        <h2 id="pick-date"><span>1</span> Choose a date</h2>
+        <div class="month-bar">
+          <button type="button" data-month="-1" aria-label="Previous month"
+            ><Icon name="back" size={22} /></button
+          >
+          <p data-month-label aria-live="polite"></p>
+          <button type="button" data-month="1" aria-label="Next month"
+            ><Icon name="next" size={22} /></button
+          >
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span
+            >Fri</span
+          ><span>Sat</span>
+        </div>
+        <div class="days" role="grid" aria-labelledby="pick-date" data-days></div>
+        <p class="legend"><i></i> Open dates · Times shown in Connecticut time</p>
+      </section>
+
+      <section class="booking-time" aria-labelledby="pick-time">
+        <h2 id="pick-time"><span>2</span> Choose a time</h2>
+        <p class="booking-note" data-time-hint>Pick an open date to see available start times.</p>
+        <div class="times" role="radiogroup" aria-labelledby="pick-time" data-times></div>
+        <label class="hours" hidden data-hours-wrap
+          >How many hours do you need?
+          <select data-hours></select>
+        </label>
+      </section>
+
+      <form class="booking-form" data-form novalidate aria-labelledby="your-details">
+        <h2 id="your-details"><span>3</span> Your details</h2>
+        <p class="chosen" data-chosen hidden></p>
+        <div class="field-row">
+          <label>Full name<input name="name" autocomplete="name" maxlength="100" required /></label>
+          <label
+            >Email<input name="email" type="email" autocomplete="email" maxlength="160" required
+            /></label
+          >
+        </div>
+        <div class="field-row">
+          <label
+            >Phone<input
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength="30"
+              required
+              placeholder="(860) 555-0123"
+            /></label
+          >
+          <label
+            >Type of event<select name="type" required data-types
+              ><option value="">Choose…</option></select
+            ></label
+          >
+        </div>
+        <label
+          ><span>Event location <small>(optional)</small></span><input
+            name="place"
+            maxlength="160"
+            placeholder="Town or venue"
+          /></label
+        >
+        <label
+          ><span>Notes or questions <small>(optional)</small></span><textarea name="notes" rows="4" maxlength="2000"
+          ></textarea></label
+        >
+        <label class="trap" aria-hidden="true"
+          >Leave empty<input name="website" tabindex="-1" autocomplete="off" /></label
+        >
+        <p class="privacy">
+          Your details are only used to arrange your booking and are never shared.
+        </p>
+        <p class="form-error" role="alert" data-error></p>
+        <button class="book-button" type="submit" data-submit>Request booking</button>
+      </form>
+    </div>
+
+    <section class="booking-done" data-done hidden tabindex="-1" aria-live="polite">
+      <p class="eyebrow">Request received</p>
+      <h2>Thank you, <em data-done-name></em></h2>
+      <p data-done-summary></p>
+      <p>
+        Your time is held while I review your request. I’ll be in touch soon to confirm. Questions? Email{' '}
+        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>.
+      </p>
+    </section>
+  </article>
+</BaseLayout>
+
+<script>
+  import { booking } from '../scripts/book.js'
+  booking()
+</script>

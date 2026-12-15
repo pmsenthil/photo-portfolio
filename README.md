@@ -79,3 +79,15 @@ To test online editing locally, use a separate, empty storage directory. In one 
 ```sh
 npx wrangler dev --local --ip 127.0.0.1 --port 4391 --persist-to "$(mktemp -d)" --var "STUDIO_TEST_SHA256:$(node -p "require('crypto').createHash('sha256').update('local-test-key').digest('hex')")"
 ```
+
+## Bookings
+
+Customers book at **pmsenthilphotography.com/book/**. The **Book** link is in the site menu, and the Contact page has a **Book a session** button. They choose an open date and start time on the calendar, say how many hours they need, and fill in their name, email, phone, type of event, location and notes. The page also says you're based in Connecticut and serve Connecticut, New York, New Jersey and Massachusetts, with Rhode Island on request.
+
+In Studio, choose **Bookings** at the top. A number next to it shows how many new requests are waiting.
+
+- **Requests:** **Accept** or **Decline** each new request. A request holds its time until you decline it. After accepting, use **Email confirmation** to open a ready-written email to the customer. Confirmed bookings can be cancelled, and declined ones deleted.
+- **My events:** add anything that makes you unavailable (other shoots, family plans, travel), either all day or for set hours. Customers can't book those times.
+- **Hours:** your usual hours for each day of the week, the notice you need, how far ahead people can book, the shortest and longest booking, travel time kept free between bookings, and the list of event types. Untick **Accept booking requests online** to pause booking.
+
+Booking changes take effect right away. They don't use the photo draft or the Publish button. Times are Connecticut time.

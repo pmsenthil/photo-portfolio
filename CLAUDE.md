@@ -25,7 +25,9 @@ Standing instructions for any Claude session working on this repository. Read th
 | Data | SQLite-backed Durable Object class `Portfolio`, binding `PORTFOLIO`, object name `exhibition`, migration tag `photo-studio-v1` | Tables: `snapshots` (`live`, `draft`, `previous`, `last-upload`), `photos` (JPEG web copies as BLOBs by id+width), `sessions` |
 | Studio logic | `online/library.mjs` (validation, edits, JPEG metadata stripping), `online/access.mjs` (key login, sessions, rate limit), `online/editor/` (browser UI) | The browser resizes photos into JPEG web copies before upload, and the server strips EXIF/XMP/IPTC without recompressing |
 | Local (offline) Studio | `studio/server.mjs`, `npm run studio` → http://127.0.0.1:4380/_studio/ | Edits local repo files only. It has **no** connection to the live library |
-| Public pages | `/`, `/gallery/`, `/gallery/<album>/`, `/places/`, `/about/`, `/contact/` | Carousel: `src/scripts/carousel.js` (WebGL 2 with a CSS fallback); viewer: `viewer.js`; smooth scroll: Lenis; map: d3-geo + topojson + us/world-atlas |
+| Public pages | `/`, `/gallery/`, `/gallery/<album>/`, `/places/`, `/about/`, `/contact/`, `/book/` | Carousel: `src/scripts/carousel.js` (WebGL 2 with a CSS fallback); viewer: `viewer.js`; smooth scroll: Lenis; map: d3-geo + topojson + us/world-atlas |
+
+| Bookings | `online/booking.mjs` (class `Bookings`), public API `/book/api/availability?month=YYYY-MM` (GET) and `/book/api/request` (POST, same-origin JSON); Studio API `GET /studio/api/bookings`, `POST /studio/api/booking` with `kind` = `settings` / `event` / `remove-event` / `decide` / `delete`; page `src/pages/book.astro` + `src/scripts/book.js`; Studio UI is the Bookings dialog in `online/editor/` | Tables `booking_settings`, `bookings`, `busy` in the same Durable Object, created with `CREATE TABLE IF NOT EXISTS` (additive, no Wrangler migration needed). Times are Connecticut local: date string + minutes after midnight. Pending and confirmed bookings and `busy` events block the calendar, plus the travel buffer. Bookings bypass the photo draft and publish flow and are live immediately. `/book/*` is listed in `run_worker_first` in `wrangler.jsonc`. |
 
 Hosting is Cloudflare **Workers Builds**, which watches `main`. A push to `main` runs `npm run build && npm run build:online` and deploys to production automatically. Older notes that say "Cloudflare Pages" are out of date.
 
@@ -37,6 +39,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 - Never rename or remove the `Portfolio` class, the `PORTFOLIO` binding, the `exhibition` object name or the existing migrations. A schema change needs an additive migration, a compatibility check against the existing snapshot JSON shape, a backup plan, and his approval.
 - Code must keep reading old snapshots. New fields are optional and default sensibly, and existing photo ids and `/media/<id>/<width>.jpg` URLs stay valid.
 - A Git revert rolls back **code only**, never his photos or text. For content, Studio's "Restore previous version" keeps one level of history.
+- Customer booking data (name, email, phone, notes) is personal data: never log it, never commit it, never expose it outside the signed-in Studio API.
 - Never run destructive tests or test logins against production. Use isolated local storage (see Testing).
 - There is currently **no export or backup** of the online library outside Cloudflare. Treat any data-touching change with extra care.
 
@@ -76,7 +79,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 19 node:test tests: built pages, images, links, Studio logic
+npm test             # 26 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -90,10 +93,11 @@ node online/test.mjs   # in a second terminal: full login/upload/publish/restore
 
 The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `npx` fetches it.
 
-## Known issues and limitations (as of 2026-12-14)
+## Known issues and limitations (as of 2026-12-15)
 
 - No off-Cloudflare backup or export of the online library and uploaded web copies. Content history is limited to one previous publication.
 - Publish validation blocks a site with no visible albums or photos. Each snapshot's JSON is capped at about 6.5 MB.
+- Bookings: no email notifications (the owner chose to check Studio; Cloudflare Email would need his sign-in). Spam protection is a hidden honeypot field plus in-memory rate limits (5 requests per IP per hour, 60 per hour overall). The service area text lives in `src/site.config.ts` (`serviceArea`) and isn't editable in Studio.
 - Rendered pages are cached in memory per Durable Object instance (16 entries). Publishing clears the cache.
 - `.node-version` says 24, while `package.json` engines allow `>=22.23.4`. Both work.
 - `npm ci` reports audit advisories that haven't been reviewed yet.
@@ -112,3 +116,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-14 (Claude): Whole album pages fit one screen on computers and tablets (`html.fit-album`): Gallery view shrinks `.album-frames` by the overflow (min 240px), Index view also reserves room for the collection links and footer; compact nav/footer spacing. Phones unchanged.
 - 2026-12-15 (Claude): Logo watermark. Built into new Studio uploads (`stamped: true`), and shown as an overlay on existing photos everywhere the owner chose.
 - 2026-12-15 (Claude): Watermark made more subtle: 15% opacity on the overlay, in the WebGL carousel and in new Studio uploads.
+- 2026-12-15 (Claude): Booking system. Public /book/ calendar and request form; Studio Bookings dialog (requests accept/decline/cancel/delete, own events, weekly hours and settings); service-area note on Book and Contact; Book link in the menu. Default hours: Sun 9–21, Mon–Fri 17–21, Sat 9–22; 2 days notice; 60 min travel buffer.

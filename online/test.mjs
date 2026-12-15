@@ -302,6 +302,45 @@ await post('discard', { version: state.version })
 assert.equal((await get(outtake, true)).status, 404)
 assert.equal((await get(added.full)).status, 200)
 console.log('Album order, homepage, navigation, deletion, restore and media retention passed.')
+
+// Booking: public calendar and request, then Studio review. Times are Connecticut time.
+assert.equal((await get('/book/')).status, 200)
+assert.match(await published('/book/'), /Based in Connecticut/)
+assert.match(await published('/contact/'), /href="\/book\/"/)
+const ctToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const nextMonth = new Date(Date.parse(ctToday.slice(0, 7) + '-15T12:00:00Z') + 31 * 86400000).toISOString().slice(0, 7)
+const open = await (await get('/book/api/availability?month=' + nextMonth)).json()
+assert.ok(open.types.includes('Wedding'))
+const [day, slots] = Object.entries(open.days)[0]
+const [start, most] = slots[0]
+const bookPost = (data, headers = {}) =>
+  req('/book/api/request', {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(data),
+  })
+const asking = { name: 'Test Customer', email: 'test@example.com', phone: '860 555 0123', type: 'Wedding', notes: 'Test only', date: day, start, hours: Math.min(2, most) }
+assert.equal((await bookPost(asking, { origin: 'https://example.org' })).status, 403)
+assert.equal((await req('/book/api/request', { method: 'PUT' })).status, 404)
+const sent = await bookPost(asking)
+assert.equal(sent.status, 200, (await sent.clone().json()).error)
+assert.equal((await bookPost(asking)).status, 409) // same time can't be taken twice
+const after = await (await get('/book/api/availability?month=' + nextMonth)).json()
+assert.ok(!(after.days[day] || []).some(([t]) => t === start))
+const listed = await (await get(api + 'bookings', true)).json()
+assert.equal(listed.pending, 1)
+assert.equal((await get(api + 'bookings')).status, 401) // customers' details need sign-in
+const id = listed.bookings[0].id
+const accepted = await post('booking', { kind: 'decide', id, decision: 'accept' })
+assert.equal(accepted.bookings[0].status, 'confirmed')
+assert.equal(accepted.pending, 0)
+await post('booking', { kind: 'event', date: day, title: 'Busy', allDay: true })
+assert.ok(!(await (await get('/book/api/availability?month=' + nextMonth)).json()).days[day])
+await post('booking', { kind: 'settings', settings: { ...listed.settings, open: false } })
+assert.deepEqual((await (await get('/book/api/availability?month=' + nextMonth)).json()).days, {})
+// Booking changes never touch the photo draft.
+assert.equal((await get(api + 'library', true).then((r) => r.json())).draft, false)
+console.log('Booking calendar, request, review and settings passed.')
 const prior = cookie
 await post('logout', {})
 cookie = prior

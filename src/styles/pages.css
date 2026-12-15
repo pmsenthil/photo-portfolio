@@ -295,3 +295,317 @@ html.still .cover-frame {
 .js .place-frames .place-preview:not(.current) {
   display: none;
 }
+
+/* Service area line (Book and Contact pages). */
+.area {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 60ch;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.area svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--paper);
+}
+.book-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 30px;
+  margin-top: 26px;
+  border: 1px solid var(--paper);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink, #0c0d0d);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition:
+    background 0.35s var(--ease),
+    color 0.35s var(--ease);
+}
+.book-button:hover,
+.book-button:focus-visible {
+  background: transparent;
+  color: var(--paper);
+}
+.book-button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* Booking page */
+.booking {
+  padding: 28px var(--gutter) 70px;
+}
+.booking-head h1 {
+  margin: 30px 0 4px;
+  font-size: clamp(3rem, 5.2vw, 7rem);
+  letter-spacing: -0.05em;
+}
+.booking-intro {
+  max-width: 58ch;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: clamp(1.02rem, 1.15vw, 1.2rem);
+  line-height: 1.6;
+}
+.booking-steps {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.05fr) minmax(220px, 0.75fr) minmax(320px, 1.2fr);
+  gap: clamp(24px, 3.4vw, 60px);
+  margin-top: 46px;
+  align-items: start;
+}
+.booking h2 {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0 0 18px;
+  font-size: clamp(1.5rem, 1.8vw, 2rem);
+  font-weight: 400;
+}
+.booking h2 span {
+  font: 500 0.78rem/1 inherit;
+  font-family: inherit;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  border: 1px solid #ffffff33;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  transform: translateY(-3px);
+}
+.month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.month-bar p {
+  font-size: 1.08rem;
+}
+.month-bar button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #ffffff2e;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.month-bar button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  text-align: center;
+}
+.weekdays {
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.days button {
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #ffffff0d;
+  color: inherit;
+  font: inherit;
+  font-size: 0.98rem;
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.days button:not(:disabled) {
+  background: #3d8edb2e;
+  border-color: #3d8edb73;
+}
+.days button:not(:disabled):hover {
+  background: #3d8edb59;
+}
+.days button[aria-selected='true'] {
+  background: var(--paper) !important;
+  color: #0c0d0d;
+}
+.days button:disabled {
+  color: #ffffff47;
+  background: none;
+  cursor: default;
+}
+.days[aria-busy] {
+  opacity: 0.5;
+}
+.legend {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #3d8edb59;
+  border: 1px solid #3d8edb;
+}
+.booking-note {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  max-height: 360px;
+  overflow: auto;
+}
+.times button {
+  min-height: 42px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.times button:hover {
+  border-color: var(--paper);
+}
+.times button[aria-checked='true'] {
+  background: var(--paper);
+  color: #0c0d0d;
+  border-color: var(--paper);
+}
+.booking label {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 16px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.booking label small {
+  font-size: inherit;
+  opacity: 0.75;
+}
+.booking label > span {
+  display: block;
+}
+.booking .hours {
+  margin-top: 22px;
+}
+.booking input,
+.booking select,
+.booking textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  background: #ffffff0a;
+  color: var(--paper);
+  font: inherit;
+  font-size: 1rem;
+}
+.booking select option {
+  background: #141614;
+}
+.booking textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+.booking input:focus,
+.booking select:focus,
+.booking textarea:focus {
+  outline: none;
+  border-color: var(--paper);
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.chosen {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-left: 2px solid #3d8edb;
+  background: #3d8edb1c;
+  line-height: 1.45;
+}
+.trap {
+  position: absolute !important;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.privacy {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.form-error:not(:empty) {
+  margin-top: 12px;
+  color: #ffb4a8;
+}
+.booking-form .book-button {
+  margin-top: 18px;
+  width: 100%;
+}
+.booking-done {
+  max-width: 60ch;
+  margin-top: 50px;
+  outline: none;
+}
+.booking-done h2 {
+  display: block;
+  font-size: clamp(2.2rem, 3.5vw, 3.6rem);
+  margin: 18px 0;
+}
+.booking-done p {
+  line-height: 1.65;
+  margin-top: 12px;
+}
+@media (max-width: 1100px) {
+  .booking-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .booking-form {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 680px) {
+  .booking-steps {
+    grid-template-columns: 1fr;
+    margin-top: 34px;
+  }
+  .field-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .times {
+    max-height: none;
+  }
+}

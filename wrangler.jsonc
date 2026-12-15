@@ -15,6 +15,7 @@
       "/contact/*",
       "/gallery/*",
       "/places/*",
+      "/book/*",
       "/studio",
       "/studio/*",
       "/media/*",

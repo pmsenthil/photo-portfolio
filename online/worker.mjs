@@ -4,6 +4,7 @@ import catalog from '../src/lib/catalog.json'
 import editor from '../.online/editor.json'
 import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
+import { Bookings } from './booking.mjs'
 
 const safe = {
   'Content-Security-Policy':
@@ -24,8 +25,9 @@ const json = (body, status = 200, headers = {}) =>
   Response.json(body, { status, headers: { ...privateHeaders, ...headers } })
 const missing = () => new Response('Page not found.', { status: 404, headers: privateHeaders })
 const api = '/studio/api/',
-  preview = '/studio/preview/'
-const routePattern = /^\/(?:about\/|contact\/|places\/|gallery\/(?:[a-z0-9-]+\/)?)?$/
+  preview = '/studio/preview/',
+  bookApi = '/book/api/'
+const routePattern = /^\/(?:about\/|contact\/|places\/|book\/|gallery\/(?:[a-z0-9-]+\/)?)?$/
 const isPage = (path) => routePattern.test(path)
 const pages = (library) => [
   '/',
@@ -33,6 +35,7 @@ const pages = (library) => [
   '/about/',
   '/places/',
   '/contact/',
+  '/book/',
   ...library.albums.map((a) => a.url),
 ]
 const getSeed = () => ({ version: 'initial', library: catalog })
@@ -67,6 +70,7 @@ export class Portfolio extends DurableObject {
     super(ctx, env)
     this.sql = ctx.storage.sql
     this.access = new Access(this.sql, env)
+    this.bookings = new Bookings(this.sql)
     this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
     this.sql.exec(
       'CREATE TABLE IF NOT EXISTS photos (id TEXT, width INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(id,width))',
@@ -102,6 +106,7 @@ export class Portfolio extends DurableObject {
       active,
       draft: !!draft,
       canRestore: !!this.sql.exec("SELECT 1 FROM snapshots WHERE name='previous'").toArray().length,
+      bookingRequests: this.sql.exec("SELECT COUNT(*) AS n FROM bookings WHERE status='pending'").one().n,
     }
   }
   version(id) {
@@ -115,7 +120,7 @@ export class Portfolio extends DurableObject {
     if (request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin || request.headers.get('X-Studio') !== '1')
         reject('Open Studio from the portfolio website.', 403)
-    } else if (request.method !== 'GET' || action !== 'library') return missing()
+    } else if (request.method !== 'GET' || !['library', 'bookings'].includes(action)) return missing()
     if (action === 'login') {
       const sessionCookie = await this.access.login(request, url, await body(request, 1024))
       return json(this.state(), 200, { 'Set-Cookie': sessionCookie })
@@ -125,6 +130,9 @@ export class Portfolio extends DurableObject {
       return json({ signedIn: false }, 200, { 'Set-Cookie': this.access.logout(url, session) })
     if (!session) reject('Sign in to edit the portfolio.', 401)
     if (action === 'library') return json(this.state())
+    // Bookings are separate from the photo draft and take effect immediately.
+    if (action === 'bookings') return json(this.bookings.overview())
+    if (action === 'booking') return json(this.bookings.change(await body(request)))
     let data, upload, ref
     if (action === 'upload') {
       checkSize(request, 13000000)
@@ -220,6 +228,23 @@ export class Portfolio extends DurableObject {
     }
     return missing()
   }
+  // Public booking calendar and request form.
+  async book(request, url) {
+    const action = url.pathname.slice(bookApi.length)
+    if (request.method === 'GET' && action === 'availability')
+      return json(this.bookings.availability(url.searchParams.get('month') || ''))
+    if (request.method === 'POST' && action === 'request') {
+      if (request.headers.get('Origin') !== url.origin) reject('Please book from the website.', 403)
+      if (!request.headers.get('content-type')?.startsWith('application/json'))
+        reject('Please book from the website.')
+      checkSize(request, 8000)
+      const data = await request.json().catch(() => null)
+      if (!data || typeof data !== 'object') reject('Please check the form and try again.')
+      const ip = request.headers.get('CF-Connecting-IP') || 'local'
+      return json({ ok: true, booking: this.bookings.request(data, ip) })
+    }
+    return missing()
+  }
   async media(request, url) {
     const match = /^\/media\/([0-9a-f-]{36})\/(\d{1,4})\.jpg$/.exec(url.pathname)
     if (!match) return missing()
@@ -270,6 +295,7 @@ export class Portfolio extends DurableObject {
     const url = new URL(request.url)
     try {
       if (url.pathname.startsWith(api)) return await this.manage(request, url)
+      if (url.pathname.startsWith(bookApi)) return await this.book(request, url)
       if (url.pathname.startsWith('/media/')) return await this.media(request, url)
       return await this.page(request, url, url.pathname.startsWith(preview))
     } catch (error) {
@@ -287,7 +313,8 @@ export default {
     const studio = path === '/studio' || path.startsWith('/studio/')
     const read = ['GET', 'HEAD'].includes(request.method)
     const media = path.startsWith('/media/')
-    if (!read && !path.startsWith(api)) return missing()
+    const booking = path.startsWith(bookApi)
+    if (!read && !path.startsWith(api) && !booking) return missing()
     if (studio) {
       if (url.origin === 'http://pmsenthilphotography.com' && read)
         return Response.redirect(prod + path, 308)
@@ -303,7 +330,7 @@ export default {
         })
       if (!path.startsWith(api) && !path.startsWith(preview)) return missing()
     }
-    if (!studio && !media && !isPage(path)) {
+    if (!studio && !media && !booking && !isPage(path)) {
       if (path !== '/' && !path.endsWith('/') && isPage(path + '/')) {
         url.pathname += '/'
         return Response.redirect(url.href, 308)
@@ -312,12 +339,19 @@ export default {
     }
     try {
       const result = await env.PORTFOLIO.getByName('exhibition').fetch(request)
-      if (!studio && !media && (result.status === 204 || result.status >= 500))
+      if (!studio && !media && !booking && (result.status === 204 || result.status >= 500))
         return env.ASSETS.fetch(request)
       return result
     } catch {
-      if (!studio && !media) return env.ASSETS.fetch(request)
-      return json({ error: 'Studio is temporarily unavailable. Please try again.' }, 503)
+      if (!studio && !media && !booking) return env.ASSETS.fetch(request)
+      return json(
+        {
+          error: booking
+            ? 'Booking is temporarily unavailable. Please try again soon or email instead.'
+            : 'Studio is temporarily unavailable. Please try again.',
+        },
+        503,
+      )
     }
   },
 }

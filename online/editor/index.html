@@ -76,6 +76,9 @@
             <em>Studio</em>
           </h1>
           <div class="group">
+            <button class="text" id="open-bookings">
+              Bookings <span id="booking-badge" class="badge" hidden></span>
+            </button>
             <a href="/" target="_blank" rel="noopener">Live website ↗</a
             ><button class="text" id="logout">Sign out</button>
           </div>
@@ -294,6 +297,77 @@
           <small id="last-album" hidden>Create another album before deleting your last one.</small>
         </div>
       </form>
+    </dialog>
+    <dialog id="bookings" class="bookings" aria-labelledby="bookings-title">
+      <div class="dialog-head bookings-head">
+        <h2 id="bookings-title">Bookings</h2>
+        <button type="button" class="text" id="close-bookings">Close</button>
+      </div>
+      <p class="booking-live">
+        Changes here take effect on the website right away. There is no draft or Publish step.
+        Customers book at <a href="/book/" target="_blank" rel="noopener">pmsenthilphotography.com/book ↗</a>
+      </p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-requests" aria-controls="panel-requests" aria-selected="true">
+          Requests
+        </button>
+        <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false">
+          My events
+        </button>
+        <button role="tab" id="tab-hours" aria-controls="panel-hours" aria-selected="false">
+          Hours
+        </button>
+      </div>
+      <section role="tabpanel" id="panel-requests" aria-labelledby="tab-requests">
+        <div id="booking-list"></div>
+      </section>
+      <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+        <form id="event-form" class="event-form">
+          <p class="booking-tip">
+            Add anything that makes you unavailable: other shoots, family plans, travel. Customers
+            can't book those times.
+          </p>
+          <label>What is it?<input name="title" maxlength="100" required placeholder="Wedding in Hartford" /></label>
+          <div class="pair">
+            <label>Date<input name="date" type="date" required /></label>
+            <label class="check inline"><input type="checkbox" name="allDay" checked /> All day</label>
+          </div>
+          <div class="pair" id="event-times" hidden>
+            <label>From<input name="start" type="time" value="09:00" step="900" /></label>
+            <label>To<input name="finish" type="time" value="17:00" step="900" /></label>
+          </div>
+          <button class="primary" type="submit">Add to my calendar</button>
+        </form>
+        <div id="event-list"></div>
+      </section>
+      <section role="tabpanel" id="panel-hours" aria-labelledby="tab-hours" hidden>
+        <form id="hours-form">
+          <label class="check"><input type="checkbox" name="open" /> Accept booking requests online</label>
+          <p class="booking-tip">Your usual hours. Customers can choose start times inside these hours.</p>
+          <div id="week"></div>
+          <div class="pair">
+            <label>Notice needed (days)<input name="notice" type="number" min="0" max="60" required /></label>
+            <label>Book up to (days ahead)<input name="horizon" type="number" min="14" max="730" required /></label>
+          </div>
+          <div class="pair">
+            <label>Shortest booking (hours)<input name="minHours" type="number" min="1" max="12" required /></label>
+            <label>Longest booking (hours)<input name="maxHours" type="number" min="1" max="16" required /></label>
+          </div>
+          <label
+            >Travel time kept free between bookings (minutes)<input
+              name="buffer"
+              type="number"
+              min="0"
+              max="240"
+              step="15"
+              required
+          /></label>
+          <label
+            >Event types, one per line<textarea name="types" rows="7" maxlength="2000"></textarea>
+          </label>
+          <button class="primary" type="submit">Save hours &amp; settings</button>
+        </form>
+      </section>
     </dialog>
     <div id="toast" role="status"></div>
   </body>

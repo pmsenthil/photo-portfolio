@@ -8,6 +8,7 @@ const nav = [
   ['Collections', '/#collections'],
   ...(photos.some((p) => p.region || p.place) ? [['Places', '/places/']] : []),
   ['About', '/about/'],
+  ['Book', '/book/'],
   ['Contact', '/contact/'],
 ]
 const current = (link: string) =>
