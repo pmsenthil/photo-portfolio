@@ -155,9 +155,30 @@ if (covers) {
 // Album Index view on computers and tablets: size the grid so every photo,
 // with its title, fits on one screen below the album heading. More photos
 // means smaller prints. Phones keep the normal scrolling grid.
+// Album pages on computers and tablets fit on one screen, without scrolling:
+// heading, photos, captions, collection links and footer. Phones scroll.
+const albumPage = find('article.album')
+const wide = matchMedia('(min-width: 681px)')
+if (albumPage) {
+  const html = document.documentElement
+  const frames = find('.album-frames')
+  const fitPage = () => {
+    html.classList.toggle('fit-album', wide.matches)
+    if (!frames) return
+    frames.style.height = ''
+    if (!wide.matches || albumPage.dataset.mode !== 'gallery') return
+    // Shrink the photo area by exactly the amount that would need scrolling.
+    const extra = html.scrollHeight - innerHeight
+    if (extra > 0) frames.style.height = Math.max(frames.clientHeight - extra, 240) + 'px'
+  }
+  fitPage()
+  addEventListener('resize', fitPage, { passive: true })
+  wide.addEventListener('change', fitPage)
+  albumPage.addEventListener('modechange', fitPage)
+  document.fonts?.ready.then(fitPage)
+}
 const sheet = find('.album .contact-sheet')
 if (sheet) {
-  const wide = matchMedia('(min-width: 681px)')
   const fit = () => {
     const items = [...sheet.children]
     // Use the typical photo shape in this album to choose the layout.
@@ -173,9 +194,12 @@ if (sheet) {
     const gapX = 22,
       gapY = 18,
       label = 30
-    const top = sheet.getBoundingClientRect().top + scrollY
+    const box = sheet.getBoundingClientRect()
+    const top = box.top + scrollY
+    // Leave room for the collection links and footer below the grid.
+    const below = document.documentElement.scrollHeight - (box.bottom + scrollY)
     const width = sheet.clientWidth
-    const height = innerHeight - top - 22 - 20
+    const height = innerHeight - top - below - 22 - 20
     let best = null
     for (let cols = 1; cols <= items.length; cols++) {
       const rows = Math.ceil(items.length / cols)

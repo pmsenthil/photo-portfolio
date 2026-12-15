@@ -497,3 +497,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Album pages on computers and tablets fit on one screen (see site.js). */
+.fit-album .album {
+  min-height: 0;
+  padding-bottom: 0;
+}
+.fit-album .album-nav {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.fit-album .album-frames {
+  margin-block: 6px 8px;
+}
+.fit-album footer {
+  padding-block: 14px 18px;
+}
