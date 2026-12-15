@@ -42,6 +42,8 @@ export function lightbox(modal) {
     const p = all[index]
     magnify(false)
     img.alt = p.alt
+    // The frame is sized to the photo's own shape, so it hugs the picture.
+    img.style.setProperty('--ratio', String(p.width / p.height))
     img.srcset = p.srcset
     img.src = p.full
     if (dir && !reduce.matches)

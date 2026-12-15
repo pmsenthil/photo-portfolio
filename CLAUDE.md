@@ -55,6 +55,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 - Photography comes first, with editorial typography, restrained motion using the custom ease `cubic-bezier(0.19, 0.82, 0.19, 1)`, generous spacing, and subtle depth (the curved WebGL carousel).
 - Always honor `prefers-reduced-motion` and data saver, keep keyboard, swipe and drag navigation working, and keep the JavaScript-free gallery index working.
 - The CSP blocks third-party scripts, fonts and images (`public/_headers` and the `safe` headers in `worker.mjs`). Don't add CDNs. Bundle any new assets locally.
+- Album pages (large photo and Index grid) and the full-screen viewer show every photo in a CSS "exhibition mount": white mat with a soft blue edge (end of `src/styles/gallery.css`; viewer sizing in `viewer.css` via `--ratio` set in `viewer.js`). The owner accepted a double frame on older photos that already have a frame baked in. Homepage carousel, album covers and About/Contact images are unframed.
 - Make targeted changes that fit the existing look. Don't redesign unrelated parts. Add no new frameworks, services or paid tools without his approval.
 
 ## Workflow for every request
@@ -103,3 +104,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-14 (Claude): Took over the project. Verified that check, build, 16 unit tests, the online build and the full online Studio test all pass, and that commit `a411541` is live. Added this file.
 - 2026-12-14 (Claude): Studio → Edit profile gained optional Facebook and Instagram fields (`profile.facebook`, `profile.instagram`; normalized to https links on the network's own domain by `socialLink()` in `online/library.mjs`). `src/components/Social.astro` shows icon-only links in the footer, mobile menu and Contact page, hidden when empty. Older snapshots without these fields render unchanged.
 - 2026-12-14 (Claude): Added `profile.youtube` (YouTube channel field). `Social.astro` now draws the official Facebook, Instagram (gradient) and YouTube logos in brand colors (outlines from Simple Icons, CC0) instead of the monoline icons.
+- 2026-12-14 (Claude): Added the white-and-blue exhibition mount to album pages and the full-screen viewer (CSS only; photo files unchanged).

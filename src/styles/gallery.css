@@ -447,3 +447,26 @@
     gap: 10px;
   }
 }
+
+/* Exhibition mount: a white mat with a soft blue edge around each photograph
+   on album pages and in the full-screen viewer. Drawn with CSS around the
+   picture; the photo files are never changed or cropped. The blurred preview
+   stays behind the photo while it loads. */
+.album-frames img,
+.contact-sheet img,
+#viewer .viewer-stage img {
+  --mat: clamp(15px, 1.7vw, 24px);
+  padding: var(--mat);
+  background:
+    var(--proof, none) center / cover no-repeat content-box,
+    #fff;
+  box-shadow:
+    inset 0 0 5px calc(var(--mat) - 7px) #fff,
+    inset 0 0 0 calc(var(--mat) - 2px) #b5d8f7,
+    inset 0 0 0 var(--mat) #3d8edb,
+    0 0 9px 1px #3d8edb38,
+    0 14px 34px #00000073;
+}
+.contact-sheet img {
+  --mat: clamp(12px, 1.1vw, 15px);
+}
