@@ -356,7 +356,7 @@ async function withPhoto(file, use) {
     URL.revokeObjectURL(url)
   }
 }
-// The logo watermark is built into every new web copy, centered, at 25%
+// The logo watermark is built into every new web copy, centered, at 15%
 // strength. The original file on this device is never changed. If the logo
 // can't load, the photo uploads without it and the website shows it as an
 // overlay instead.
@@ -397,7 +397,7 @@ async function webCopies(fields, img) {
     if (logo) {
       const lw = width * 0.46,
         lh = (lw * logo.naturalHeight) / logo.naturalWidth
-      ctx.globalAlpha = 0.25
+      ctx.globalAlpha = 0.15
       ctx.drawImage(logo, (width - lw) / 2, (canvas.height - lh) / 2, lw, lh)
       ctx.globalAlpha = 1
     }

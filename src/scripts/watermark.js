@@ -3,7 +3,7 @@
 // itself (photo.stamped) and are left alone; their <img> has no data-wm.
 export const LOGO = '/brand/watermark.png'
 export const SHARE = 0.46 // logo width as a share of the photo width
-export const STRENGTH = 0.25 // opacity
+export const STRENGTH = 0.15 // opacity
 
 const marks = new WeakMap()
 const watch =

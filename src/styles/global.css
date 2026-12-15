@@ -951,7 +951,7 @@ html.still *:after {
   position: absolute;
   pointer-events: none;
   background: url('/brand/watermark.png') center / 46% auto no-repeat;
-  opacity: 0.25;
+  opacity: 0.15;
   transition: transform 0.7s var(--ease);
 }
 .contact-sheet a:hover .wm {
@@ -963,6 +963,6 @@ html.still *:after {
 }
 @media print {
   .wm {
-    opacity: 0.4;
+    opacity: 0.25;
   }
 }
