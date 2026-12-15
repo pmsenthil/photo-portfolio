@@ -109,7 +109,7 @@ bad.set(
 )
 bad.append('print', new Blob(['broken'], { type: 'image/jpeg' }), 'print.jpg')
 await post('upload', bad, 400)
-const lastFields = { ...batchFields, uploadRef: crypto.randomUUID(), title: 'Sunrise', cover: true }
+const lastFields = { ...batchFields, uploadRef: crypto.randomUUID(), title: 'Sunrise', cover: true, stamped: true }
 form.set('fields', JSON.stringify(lastFields))
 await post('upload', form, 409)
 form.set('fields', JSON.stringify({ ...lastFields, version: first.version }))
@@ -120,6 +120,15 @@ assert.deepEqual(
   state.library.albums.at(-1).photos.map((p) => p.title),
   ['Sunrise', 'Dusk', 'Pines'],
 )
+// Studio built the logo into Sunrise, so only the others get the website overlay.
+assert.deepEqual(
+  state.library.albums.at(-1).photos.map((p) => p.stamped === true),
+  [true, false, false],
+)
+const stampedPage = await preview('/gallery/photo-journal/')
+assert.equal((stampedPage.match(/<img[^>]*alt="A jay"[^>]*>/g) || []).filter((t) => !/data-wm/.test(t)).length > 0, true)
+assert.match(stampedPage, /<img[^>]*data-wm/)
+assert.match(stampedPage, /(&quot;|")stamped(&quot;|"):true/)
 assert.equal((await get(last.added.full)).status, 404)
 assert.match(await preview('/gallery/photo-journal/'), /Sunrise/)
 assert.equal(await published(), before)

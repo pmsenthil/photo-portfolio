@@ -109,7 +109,9 @@ const route = Astro.url.pathname
                 width,
                 height,
                 sourceTitle,
+                ...rest
               }) => ({
+                stamped: (rest as { stamped?: boolean }).stamped === true,
                 id,
                 title,
                 caption,

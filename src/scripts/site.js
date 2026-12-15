@@ -3,6 +3,7 @@ import 'lenis/dist/lenis.css'
 import { lightbox } from './viewer'
 import { $$, wrap, reduce, swipe, steps, setCounter } from './util'
 import { carousel } from './carousel'
+import { watermarkAll } from './watermark'
 
 const find = (q) => document.querySelector(q)
 const skip = () => document.documentElement.classList.remove('premiere')
@@ -271,3 +272,8 @@ if (copy)
     }
     setTimeout(() => (feedback.textContent = ''), 2400)
   }
+
+// Logo watermark over photos on album pages, the homepage and the About slideshow.
+watermarkAll(
+  '.album-frames img[data-wm], .contact-sheet img[data-wm], .cover-frame img[data-wm], .plane img[data-wm], .hero-frame img[data-wm]',
+)

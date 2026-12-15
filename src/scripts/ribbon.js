@@ -1,3 +1,4 @@
+import { logoImage, stamped } from './watermark'
 // A strip of texture-mapped meshes bends around a vertical cylinder. Each vertex
 // has a true camera-space depth. Perspective-correct interpolation keeps the
 // emulsion continuous, including while turning from one frame to the next.
@@ -101,17 +102,24 @@ export function ribbon(stage, images) {
   function texture(i) {
     const img = images[i]
     if (!img.complete || !img.naturalWidth) return null
+    // Photos without the logo built in get it drawn into their texture.
+    const wants = img.hasAttribute('data-wm')
+    const mark = wants ? logoImage(() => {
+      textures.forEach((t) => (t.src = ''))
+      request()
+    }) : null
+    const key = img.currentSrc + (wants ? (mark ? '#wm' : '#wait') : '')
     const old = textures.get(i)
-    if (old?.src === img.currentSrc) return old.map
+    if (old?.src === key) return old.map
     const map = old?.map || gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, map)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mark ? stamped(img, mark) : img)
     gl.generateMipmap(gl.TEXTURE_2D)
-    textures.set(i, { src: img.currentSrc, map })
+    textures.set(i, { src: key, map })
     return map
   }
   for (const img of images) img.addEventListener('load', request)

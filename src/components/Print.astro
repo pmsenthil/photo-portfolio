@@ -22,4 +22,5 @@ const {
   fetchpriority={priority ? 'high' : 'auto'}
   loading={eager || priority ? 'eager' : 'lazy'}
   style={'--proof:url(' + p.blur + ')'}
+  data-wm={(p as { stamped?: boolean }).stamped ? undefined : ''}
 />

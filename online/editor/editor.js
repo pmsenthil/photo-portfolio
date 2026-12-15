@@ -356,14 +356,32 @@ async function withPhoto(file, use) {
     URL.revokeObjectURL(url)
   }
 }
+// The logo watermark is built into every new web copy, centered, at 25%
+// strength. The original file on this device is never changed. If the logo
+// can't load, the photo uploads without it and the website shows it as an
+// overlay instead.
+let studioLogo
+function loadLogo() {
+  studioLogo ??= new Promise((done) => {
+    const logo = new Image()
+    logo.onload = () => done(logo)
+    logo.onerror = () => {
+      studioLogo = null
+      done(null)
+    }
+    logo.src = '/brand/watermark.png'
+  })
+  return studioLogo
+}
 async function webCopies(fields, img) {
   await img.decode()
   const w = img.naturalWidth,
     h = img.naturalHeight
   if (!w || !h) throw Error('Choose a readable photograph.')
+  const logo = await loadLogo()
   const canvas = element('canvas')
   const body = new FormData()
-  body.set('fields', JSON.stringify(fields))
+  body.set('fields', JSON.stringify(logo ? { ...fields, stamped: true } : fields))
   const scale = Math.min(1, 3000 / Math.max(w, h))
   const full = Math.max(1, Math.floor(w * scale))
   const sizes = [480, 960, 1600].filter((n) => n < full * 0.93).concat(full)
@@ -376,6 +394,13 @@ async function webCopies(fields, img) {
     ctx.fillRect(0, 0, width, canvas.height)
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, 0, 0, width, canvas.height)
+    if (logo) {
+      const lw = width * 0.46,
+        lh = (lw * logo.naturalHeight) / logo.naturalWidth
+      ctx.globalAlpha = 0.25
+      ctx.drawImage(logo, (width - lw) / 2, (canvas.height - lh) / 2, lw, lh)
+      ctx.globalAlpha = 1
+    }
     let copy
     for (const quality of [0.93, 0.88, 0.8]) {
       copy = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality))

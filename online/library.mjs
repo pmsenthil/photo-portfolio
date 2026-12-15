@@ -196,6 +196,8 @@ export function applyChange(snapshot, data, image) {
     if (data.action === 'upload') {
       if (!image) reject('Choose a photograph first.')
       photo = image
+      // Studio built the logo watermark into this photo's web copies.
+      if (data.stamped === true) photo.stamped = true
       album.photos.push(photo)
     } else {
       photo = album.photos.find((p) => p.id === data.id)

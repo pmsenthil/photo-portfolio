@@ -1,4 +1,5 @@
 import { $$, wrap, reduce, steps, swipe, setCounter } from './util'
+import { watermark, STRENGTH } from './watermark'
 
 export function lightbox(modal) {
   const all = JSON.parse(modal.dataset.photos)
@@ -22,8 +23,9 @@ export function lightbox(modal) {
     const bound = (v, m) => Math.sign(v) * Math.min(Math.abs(v), Math.max(m, 0))
     dx = bound(x, p.width * fit - w / 2)
     dy = bound(y, p.height * fit - h / 2)
-    img.style.setProperty('--x', dx + 'px')
-    img.style.setProperty('--y', dy + 'px')
+    // Set on the stage so the photo and its watermark move together.
+    stage.style.setProperty('--x', dx + 'px')
+    stage.style.setProperty('--y', dy + 'px')
   }
   function magnify(value) {
     if (value) reveal?.cancel()
@@ -46,6 +48,14 @@ export function lightbox(modal) {
     img.style.setProperty('--ratio', String(p.width / p.height))
     img.srcset = p.srcset
     img.src = p.full
+    img.toggleAttribute('data-wm', !p.stamped)
+    watermark(img)
+    // Let the logo appear once the photo has settled into place.
+    img.nextElementSibling?.animate?.([{ opacity: 0 }, { opacity: STRENGTH }], {
+      duration: 400,
+      delay: reduce.matches ? 0 : 450,
+      fill: 'backwards',
+    })
     if (dir && !reduce.matches)
       img.animate(
         [
