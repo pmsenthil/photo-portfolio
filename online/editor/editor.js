@@ -1034,12 +1034,13 @@ function bookingBadge(count) {
   badge.setAttribute('aria-label', count + ' new booking request' + (count === 1 ? '' : 's'))
 }
 function showTab(name) {
-  for (const t of ['requests', 'events', 'hours']) {
+  for (const t of ['requests', 'calendar', 'events', 'hours']) {
     byId('tab-' + t).setAttribute('aria-selected', String(t === name))
     byId('panel-' + t).hidden = t !== name
   }
+  if (name === 'calendar') drawCalendar()
 }
-for (const t of ['requests', 'events', 'hours']) byId('tab-' + t).onclick = () => showTab(t)
+for (const t of ['requests', 'calendar', 'events', 'hours']) byId('tab-' + t).onclick = () => showTab(t)
 async function changeBooking(change, button) {
   if (button) button.disabled = true
   try {
@@ -1054,22 +1055,81 @@ async function changeBooking(change, button) {
     if (button) button.disabled = false
   }
 }
-function confirmationEmail(b) {
-  const when = longDate(b.date) + ', ' + clock(b.start) + ' – ' + clock(b.start + b.minutes)
-  const subject = 'Your ' + b.type.toLowerCase() + ' booking is confirmed'
-  const text =
-    'Hi ' + b.name.split(' ')[0] + ',\n\nThank you for booking with PM Senthil Photography. ' +
-    'Your ' + b.type.toLowerCase() + ' session is confirmed for ' + when + (b.place ? ' at ' + b.place : '') +
-    '.\n\nI look forward to working with you.\n\nPM Senthil'
-  return 'mailto:' + b.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text)
+// Ready-written replies. Each opens your own email or messages app with the
+// text filled in, so you can read it, change anything, and press Send.
+const contactNames = { email: 'Email', call: 'Phone call', text: 'Text message' }
+const sessionText = (b) =>
+  longDate(b.date) + ', ' + clock(b.start) + ' – ' + clock(b.start + b.minutes) + (b.place ? ' at ' + b.place : '')
+async function otherDates(b) {
+  // Up to three open dates near the requested one, from the live booking calendar.
+  const found = []
+  let month = (b.date > bookingData.today ? b.date : bookingData.today).slice(0, 7)
+  for (let i = 0; i < 3 && found.length < 3; i++) {
+    try {
+      const r = await fetch('/book/api/availability?month=' + month, { cache: 'no-store' }).then((x) => x.json())
+      for (const [d, slots] of Object.entries(r.days || {}))
+        if (d >= b.date && d !== b.date && found.length < 3 && slots.some(([, h]) => h >= b.hours)) found.push(d)
+    } catch {}
+    const [y, m] = month.split('-').map(Number)
+    month = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)
+  }
+  return found
+}
+async function reply(b, kind) {
+  const first = b.name.split(' ')[0]
+  const what = b.type.toLowerCase()
+  let subject, body, text
+  if (kind === 'received') {
+    subject = 'We received your ' + what + ' booking request (' + b.ref + ')'
+    body =
+      'Hi ' + first + ',\n\nThank you for your booking request for ' + sessionText(b) + '. ' +
+      'I am reviewing it and will confirm shortly.\n\nYour reference is ' + b.ref + '.\n\nPM Senthil\nPM Senthil Photography'
+    text = 'Hi ' + first + ', this is PM Senthil Photography. I received your request for ' + sessionText(b) + ' (' + b.ref + ') and will confirm shortly.'
+  } else if (kind === 'confirmed') {
+    subject = 'Your ' + what + ' booking is confirmed (' + b.ref + ')'
+    body =
+      'Hi ' + first + ',\n\nThank you for booking with PM Senthil Photography. Your ' + what +
+      ' session is confirmed for ' + sessionText(b) + '.\n\nYour reference is ' + b.ref +
+      '. If anything changes, just reply to this email.\n\nI look forward to working with you.\n\nPM Senthil'
+    text = 'Hi ' + first + ', your ' + what + ' session with PM Senthil Photography is confirmed for ' + sessionText(b) + ' (' + b.ref + '). See you then!'
+  } else if (kind === 'declined') {
+    const dates = await otherDates(b)
+    const offer = dates.length
+      ? ' I do have these dates open: ' + dates.map(longDate).join('; ') + '. Would one of them work? You can also choose a time at https://pmsenthilphotography.com/book/'
+      : ' Please feel free to choose another time at https://pmsenthilphotography.com/book/'
+    subject = 'About your ' + what + ' booking request (' + b.ref + ')'
+    body =
+      'Hi ' + first + ',\n\nThank you for thinking of PM Senthil Photography. Unfortunately I am not available for ' +
+      sessionText(b) + '.' + offer + '\n\nPM Senthil'
+    text = 'Hi ' + first + ', this is PM Senthil Photography. Sorry, I am not available on ' + longDate(b.date) + '.' + offer
+  } else {
+    subject = 'Your ' + what + ' booking has been cancelled (' + b.ref + ')'
+    body =
+      'Hi ' + first + ',\n\nI am sorry, but I need to cancel your ' + what + ' session on ' + sessionText(b) +
+      '. Please get in touch so we can find another time, or choose one at https://pmsenthilphotography.com/book/\n\nPM Senthil'
+    text = 'Hi ' + first + ', this is PM Senthil Photography. I am sorry, I need to cancel your session on ' + longDate(b.date) + '. Please call or reply so we can find another time.'
+  }
+  return {
+    email: 'mailto:' + b.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body),
+    text: 'sms:' + b.phone.replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(text),
+  }
+}
+const statusNames = {
+  pending: 'New request',
+  confirmed: 'Confirmed',
+  declined: 'Declined',
+  cancelled: 'Cancelled',
+  expired: 'Not answered',
 }
 function bookingCard(b) {
   const card = element('article', '', 'booking-card ' + b.status)
+  card.id = 'booking-' + b.id
   const head = element('div', '', 'booking-when')
   head.append(
     element('strong', longDate(b.date)),
     element('span', clock(b.start) + ' – ' + clock(b.start + b.minutes) + ' · ' + b.hours + (b.hours === 1 ? ' hour' : ' hours')),
-    element('span', { pending: 'New request', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled' }[b.status], 'pill'),
+    element('span', statusNames[b.status] || b.status, 'pill'),
+    element('small', b.ref, 'ref'),
   )
   const who = element('div', '', 'booking-who')
   const mail = element('a', b.email)
@@ -1077,8 +1137,18 @@ function bookingCard(b) {
   const tel = element('a', b.phone)
   tel.href = 'tel:' + b.phone.replace(/[^\d+]/g, '')
   who.append(element('p', b.type + ' · ' + b.name, 'booking-type'), mail, tel)
-  if (b.place) who.append(element('p', 'Location: ' + b.place))
+  const facts = [
+    'Prefers: ' + (contactNames[b.contact] || 'Email'),
+    b.guests ? b.guests + ' guests' : '',
+    b.place ? 'Location: ' + b.place : '',
+    b.heard ? 'Heard via ' + b.heard : '',
+  ].filter(Boolean)
+  who.append(element('p', facts.join(' · '), 'booking-facts'))
   if (b.notes) who.append(element('p', b.notes, 'booking-notes'))
+  if (b.status === 'expired')
+    who.append(
+      element('p', 'Not answered within ' + bookingData.settings.expireDays + ' days, so this time is open to others again. You can still accept it if it’s free.', 'booking-tip'),
+    )
   who.append(element('small', 'Requested ' + new Date(b.created).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })))
   const actions = element('div', '', 'booking-actions')
   const button = (label, cls, fn) => {
@@ -1087,21 +1157,38 @@ function bookingCard(b) {
     btn.onclick = () => fn(btn)
     actions.append(btn)
   }
-  if (b.status === 'pending') {
-    button('Accept', 'primary', (btn) => changeBooking({ kind: 'decide', id: b.id, decision: 'accept' }, btn))
+  const replyButtons = (kind, label) => {
+    const go = (channel) => async (btn) => {
+      btn.disabled = true
+      try {
+        // Opening a link this way hands it to your email or messages app.
+        const link = element('a')
+        link.href = (await reply(b, kind))[channel]
+        link.click()
+      } finally {
+        btn.disabled = false
+      }
+    }
+    button('Email: ' + label + ' ↗', 'reply', go('email'))
+    button('Text: ' + label + ' ↗', 'reply', go('text'))
+  }
+  if (b.status === 'pending' || b.status === 'expired') {
+    button(b.status === 'expired' ? 'Accept anyway' : 'Accept', 'primary', (btn) =>
+      changeBooking({ kind: 'decide', id: b.id, decision: 'accept' }, btn),
+    )
     button('Decline', 'text', (btn) => {
-      if (confirm('Decline this request from ' + b.name + '? The time becomes available again.'))
+      if (confirm('Decline this request from ' + b.name + '? The time becomes available again. You can then send a polite reply with other dates.'))
         changeBooking({ kind: 'decide', id: b.id, decision: 'decline' }, btn)
     })
+    if (b.status === 'pending') replyButtons('received', 'got your request')
   } else if (b.status === 'confirmed') {
-    const email = element('a', 'Email confirmation ↗', 'button')
-    email.href = confirmationEmail(b)
-    actions.append(email)
+    replyButtons('confirmed', 'confirmation')
     button('Cancel booking', 'text', (btn) => {
       if (confirm('Cancel the booking for ' + b.name + ' on ' + longDate(b.date) + '? The time becomes available again.'))
         changeBooking({ kind: 'decide', id: b.id, decision: 'cancel' }, btn)
     })
   } else {
+    replyButtons(b.status === 'declined' ? 'declined' : 'cancelled', b.status === 'declined' ? 'other dates' : 'cancellation')
     button('Delete', 'text', (btn) => {
       if (confirm('Delete this request and the customer’s details permanently?'))
         changeBooking({ kind: 'delete', id: b.id }, btn)
@@ -1112,12 +1199,21 @@ function bookingCard(b) {
 }
 function renderBookings(data) {
   bookingData = data
+  queueMicrotask(() => !byId('panel-calendar').hidden && drawCalendar())
   bookingBadge(data.pending)
   const list = byId('booking-list')
+  const upcoming = (b) => b.date >= data.today
   const groups = [
     ['New requests', data.bookings.filter((b) => b.status === 'pending')],
-    ['Upcoming confirmed', data.bookings.filter((b) => b.status === 'confirmed' && b.date >= data.today)],
-    ['Past, declined and cancelled', data.bookings.filter((b) => b.status !== 'pending' && !(b.status === 'confirmed' && b.date >= data.today)).reverse()],
+    ['Not answered in time', data.bookings.filter((b) => b.status === 'expired' && upcoming(b))],
+    ['Upcoming confirmed', data.bookings.filter((b) => b.status === 'confirmed' && upcoming(b))],
+    [
+      'Past, declined and cancelled',
+      data.bookings
+        .filter((b) => (b.status !== 'pending' && !upcoming(b)) || b.status === 'declined' || b.status === 'cancelled')
+        .reverse()
+        .slice(0, 60),
+    ],
   ]
   list.replaceChildren()
   for (const [title, items] of groups) {
@@ -1131,10 +1227,11 @@ function renderBookings(data) {
   events.replaceChildren(element('h3', data.events.length ? 'Coming up' : 'No events added yet.', 'booking-group'))
   for (const e of data.events) {
     const row = element('div', '', 'event-row')
+    if ((e.until || e.date) < data.today) continue
     const allDay = e.start === 0 && e.finish === 1440
     row.append(
-      element('strong', longDate(e.date)),
-      element('span', allDay ? 'All day' : clock(e.start) + ' – ' + clock(e.finish)),
+      element('strong', longDate(e.date) + (e.until ? ' – ' + longDate(e.until) : '')),
+      element('span', e.until ? 'All days' : allDay ? 'All day' : clock(e.start) + ' – ' + clock(e.finish)),
       element('span', e.title),
     )
     const remove = element('button', 'Remove', 'text')
@@ -1147,7 +1244,7 @@ function renderBookings(data) {
   const s = data.settings
   const f = byId('hours-form')
   f.elements.open.checked = s.open
-  for (const k of ['notice', 'horizon', 'minHours', 'maxHours', 'buffer']) f.elements[k].value = s[k]
+  for (const k of ['notice', 'horizon', 'minHours', 'maxHours', 'buffer', 'expireDays']) f.elements[k].value = s[k]
   f.elements.types.value = s.types.join('\n')
   const week = byId('week')
   week.replaceChildren(
@@ -1178,6 +1275,94 @@ function renderBookings(data) {
     }),
   )
 }
+// Month calendar of confirmed bookings, new requests and your own events.
+let calMonth = null,
+  calDay = null
+function itemsOn(day) {
+  const data = bookingData
+  const list = []
+  for (const b of data.bookings)
+    if (b.date === day && (b.status === 'confirmed' || b.status === 'pending'))
+      list.push({ kind: b.status, start: b.start, label: clock(b.start) + ' ' + b.type + ' · ' + b.name, booking: b })
+  for (const e of data.events)
+    if (e.date <= day && (e.until || e.date) >= day) {
+      const allDay = e.start === 0 && e.finish === 1440
+      list.push({ kind: 'event', start: allDay ? -1 : e.start, label: (allDay ? '' : clock(e.start) + ' ') + e.title, event: e })
+    }
+  return list.sort((a, b) => a.start - b.start)
+}
+function drawCalendar() {
+  if (!bookingData) return
+  calMonth ??= bookingData.today.slice(0, 7)
+  const [y, m] = calMonth.split('-').map(Number)
+  byId('cal-title').textContent = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay()
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const cells = []
+  for (let i = 0; i < lead; i++) cells.push(element('span', '', 'cal-empty'))
+  for (let d = 1; d <= count; d++) {
+    const day = calMonth + '-' + String(d).padStart(2, '0')
+    const items = itemsOn(day)
+    const cell = element('button', '', 'cal-cell')
+    cell.type = 'button'
+    if (day === bookingData.today) cell.classList.add('today')
+    if (day < bookingData.today) cell.classList.add('past')
+    if (day === calDay) cell.classList.add('chosen')
+    cell.append(element('span', String(d), 'cal-num'))
+    for (const it of items.slice(0, 3)) cell.append(element('span', it.label, 'chip ' + it.kind))
+    if (items.length > 3) cell.append(element('span', '+' + (items.length - 3) + ' more', 'chip more'))
+    cell.setAttribute('aria-label', longDate(day) + (items.length ? ', ' + items.length + ' item' + (items.length > 1 ? 's' : '') : ', free'))
+    cell.onclick = () => {
+      calDay = day
+      drawCalendar()
+    }
+    cells.push(cell)
+  }
+  byId('cal-grid').replaceChildren(...cells)
+  const panel = byId('cal-day')
+  panel.hidden = !calDay || calDay.slice(0, 7) !== calMonth
+  if (panel.hidden) return
+  const items = itemsOn(calDay)
+  panel.replaceChildren(element('h4', longDate(calDay)))
+  if (!items.length) panel.append(element('p', 'Nothing booked. Customers can book this day if it’s within your hours.', 'booking-tip'))
+  for (const it of items) {
+    const row = element('div', '', 'cal-row ' + it.kind)
+    row.append(element('span', it.kind === 'event' ? 'My event' : statusNames[it.kind], 'pill'), element('span', it.label))
+    if (it.booking) {
+      const open = element('button', 'Open', 'text')
+      open.type = 'button'
+      open.onclick = () => {
+        showTab('requests')
+        byId('booking-' + it.booking.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      row.append(open)
+    } else {
+      const remove = element('button', it.event.until ? 'Remove all days' : 'Remove', 'text')
+      remove.type = 'button'
+      remove.onclick = () => changeBooking({ kind: 'remove-event', id: it.event.id }, remove)
+      row.append(remove)
+    }
+    panel.append(row)
+  }
+  if (calDay >= bookingData.today && !items.some((it) => it.kind === 'event' && it.event.start === 0 && it.event.finish === 1440)) {
+    const block = element('button', 'Block this whole day', 'primary')
+    block.type = 'button'
+    block.onclick = () => changeBooking({ kind: 'event', date: calDay, title: 'Unavailable', allDay: true }, block)
+    panel.append(block)
+  }
+}
+const moveMonth = (n) => {
+  const [y, m] = calMonth.split('-').map(Number)
+  calMonth = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7)
+  drawCalendar()
+}
+byId('cal-prev').onclick = () => moveMonth(-1)
+byId('cal-next').onclick = () => moveMonth(1)
+
 async function openBookings() {
   try {
     renderBookings(await request('bookings'))
@@ -1189,7 +1374,10 @@ async function openBookings() {
 byId('open-bookings').onclick = openBookings
 byId('close-bookings').onclick = () => dialogBookings.close()
 const eventForm = byId('event-form')
-eventForm.elements.allDay.onchange = () => (byId('event-times').hidden = eventForm.elements.allDay.checked)
+eventForm.elements.allDay.onchange = () => {
+  byId('event-times').hidden = eventForm.elements.allDay.checked
+  byId('event-until').hidden = !eventForm.elements.allDay.checked
+}
 eventForm.onsubmit = async (event) => {
   event.preventDefault()
   const f = eventForm.elements
@@ -1198,6 +1386,7 @@ eventForm.onsubmit = async (event) => {
       kind: 'event',
       title: f.title.value,
       date: f.date.value,
+      until: f.allDay.checked ? f.until.value : '',
       allDay: f.allDay.checked,
       start: fromInput(f.start.value),
       finish: fromInput(f.finish.value),
@@ -1206,6 +1395,7 @@ eventForm.onsubmit = async (event) => {
   )
   if (ok) {
     f.title.value = ''
+    f.until.value = ''
     note('Added to your calendar. Customers can no longer book that time.')
   }
 }
@@ -1220,6 +1410,7 @@ byId('hours-form').onsubmit = async (event) => {
     minHours: Number(f.minHours.value),
     maxHours: Number(f.maxHours.value),
     buffer: Number(f.buffer.value),
+    expireDays: Number(f.expireDays.value),
     types: f.types.value.split('\n').map((t) => t.trim()).filter(Boolean),
   }
   if (await changeBooking({ kind: 'settings', settings }, event.target.querySelector('button[type=submit]')))

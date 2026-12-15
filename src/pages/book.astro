@@ -86,6 +86,30 @@ const { profile } = exhibition(Astro.locals)
             ></label
           >
         </div>
+        <div class="field-row">
+          <label
+            ><span>Number of guests <small>(optional)</small></span><input
+              name="guests"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="5000"
+              placeholder="e.g. 150"
+            /></label
+          >
+          <label
+            ><span>How did you hear about me? <small>(optional)</small></span><select
+              name="heard"
+              data-heard><option value="">Choose…</option></select
+            ></label
+          >
+        </div>
+        <fieldset class="contact-pref">
+          <legend>Best way to reach you</legend>
+          <label class="radio"><input type="radio" name="contact" value="email" checked /> Email</label>
+          <label class="radio"><input type="radio" name="contact" value="call" /> Phone call</label>
+          <label class="radio"><input type="radio" name="contact" value="text" /> Text message</label>
+        </fieldset>
         <label
           ><span>Event location <small>(optional)</small></span><input
             name="place"
@@ -112,6 +136,13 @@ const { profile } = exhibition(Astro.locals)
       <p class="eyebrow">Request received</p>
       <h2>Thank you, <em data-done-name></em></h2>
       <p data-done-summary></p>
+      <p class="done-ref">Your reference: <strong data-done-ref></strong></p>
+      <div class="add-calendar">
+        <a class="book-button ghost" data-gcal target="_blank" rel="noopener">Add to Google Calendar</a>
+        <a class="book-button ghost" data-ics download="pm-senthil-photography.ics"
+          >Add to Apple / Outlook calendar</a
+        >
+      </div>
       <p>
         Your time is held while I review your request. I’ll be in touch soon to confirm. Questions? Email{' '}
         <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>.

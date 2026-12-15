@@ -311,6 +311,9 @@
         <button role="tab" id="tab-requests" aria-controls="panel-requests" aria-selected="true">
           Requests
         </button>
+        <button role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false">
+          Calendar
+        </button>
         <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false">
           My events
         </button>
@@ -321,6 +324,23 @@
       <section role="tabpanel" id="panel-requests" aria-labelledby="tab-requests">
         <div id="booking-list"></div>
       </section>
+      <section role="tabpanel" id="panel-calendar" aria-labelledby="tab-calendar" hidden>
+        <div class="cal-bar">
+          <button type="button" class="text" id="cal-prev" aria-label="Previous month">‹</button>
+          <h3 id="cal-title" aria-live="polite"></h3>
+          <button type="button" class="text" id="cal-next" aria-label="Next month">›</button>
+        </div>
+        <p class="cal-key">
+          <span class="k confirmed">Confirmed</span><span class="k pending">New request</span
+          ><span class="k event">My events</span>
+        </p>
+        <div class="cal-head" aria-hidden="true">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span
+          ><span>Sat</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-day" id="cal-day" hidden></div>
+      </section>
       <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
         <form id="event-form" class="event-form">
           <p class="booking-tip">
@@ -329,9 +349,12 @@
           </p>
           <label>What is it?<input name="title" maxlength="100" required placeholder="Wedding in Hartford" /></label>
           <div class="pair">
-            <label>Date<input name="date" type="date" required /></label>
+            <label>Date (or first day)<input name="date" type="date" required /></label>
             <label class="check inline"><input type="checkbox" name="allDay" checked /> All day</label>
           </div>
+          <label id="event-until"
+            >Last day <small>(optional, to block several days in a row)</small><input name="until" type="date"
+          /></label>
           <div class="pair" id="event-times" hidden>
             <label>From<input name="start" type="time" value="09:00" step="900" /></label>
             <label>To<input name="finish" type="time" value="17:00" step="900" /></label>
@@ -353,6 +376,14 @@
             <label>Shortest booking (hours)<input name="minHours" type="number" min="1" max="12" required /></label>
             <label>Longest booking (hours)<input name="maxHours" type="number" min="1" max="16" required /></label>
           </div>
+          <label
+            >Stop holding a request's time if you haven't answered within (days, 0 = never)<input
+              name="expireDays"
+              type="number"
+              min="0"
+              max="30"
+              required
+          /></label>
           <label
             >Travel time kept free between bookings (minutes)<input
               name="buffer"

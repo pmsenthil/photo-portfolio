@@ -27,7 +27,7 @@ Standing instructions for any Claude session working on this repository. Read th
 | Local (offline) Studio | `studio/server.mjs`, `npm run studio` → http://127.0.0.1:4380/_studio/ | Edits local repo files only. It has **no** connection to the live library |
 | Public pages | `/`, `/gallery/`, `/gallery/<album>/`, `/places/`, `/about/`, `/contact/`, `/book/` | Carousel: `src/scripts/carousel.js` (WebGL 2 with a CSS fallback); viewer: `viewer.js`; smooth scroll: Lenis; map: d3-geo + topojson + us/world-atlas |
 
-| Bookings | `online/booking.mjs` (class `Bookings`), public API `/book/api/availability?month=YYYY-MM` (GET) and `/book/api/request` (POST, same-origin JSON); Studio API `GET /studio/api/bookings`, `POST /studio/api/booking` with `kind` = `settings` / `event` / `remove-event` / `decide` / `delete`; page `src/pages/book.astro` + `src/scripts/book.js`; Studio UI is the Bookings dialog in `online/editor/` | Tables `booking_settings`, `bookings`, `busy` in the same Durable Object, created with `CREATE TABLE IF NOT EXISTS` (additive, no Wrangler migration needed). Times are Connecticut local: date string + minutes after midnight. Pending and confirmed bookings and `busy` events block the calendar, plus the travel buffer. Bookings bypass the photo draft and publish flow and are live immediately. `/book/*` is listed in `run_worker_first` in `wrangler.jsonc`. |
+| Bookings | `online/booking.mjs` (class `Bookings`), public API `/book/api/availability?month=YYYY-MM` (GET) and `/book/api/request` (POST, same-origin JSON); Studio API `GET /studio/api/bookings`, `POST /studio/api/booking` with `kind` = `settings` / `event` / `remove-event` / `decide` / `delete`; page `src/pages/book.astro` + `src/scripts/book.js`; Studio UI is the Bookings dialog in `online/editor/` | Tables `booking_settings`, `bookings`, `busy` in the same Durable Object, created with `CREATE TABLE IF NOT EXISTS` (additive, no Wrangler migration needed). Later columns (`bookings.guests/heard/contact`, `busy.until`) are added in the constructor via `PRAGMA table_info` + `ALTER TABLE ADD COLUMN`, safe to repeat. Statuses: pending, confirmed, declined, cancelled, expired (pending older than `settings.expireDays`, set lazily by `expire()`). Reference = `PM-` + first 6 hex of the id (`reference()`). Times are Connecticut local: date string + minutes after midnight. Pending and confirmed bookings and `busy` events block the calendar, plus the travel buffer. Bookings bypass the photo draft and publish flow and are live immediately. `/book/*` is listed in `run_worker_first` in `wrangler.jsonc`. |
 
 Hosting is Cloudflare **Workers Builds**, which watches `main`. A push to `main` runs `npm run build && npm run build:online` and deploys to production automatically. Older notes that say "Cloudflare Pages" are out of date.
 
@@ -79,7 +79,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 26 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
+npm test             # 31 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -97,7 +97,7 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 
 - No off-Cloudflare backup or export of the online library and uploaded web copies. Content history is limited to one previous publication.
 - Publish validation blocks a site with no visible albums or photos. Each snapshot's JSON is capped at about 6.5 MB.
-- Bookings: no email notifications (the owner chose to check Studio; Cloudflare Email would need his sign-in). Spam protection is a hidden honeypot field plus in-memory rate limits (5 requests per IP per hour, 60 per hour overall). The service area text lives in `src/site.config.ts` (`serviceArea`) and isn't editable in Studio.
+- Bookings: no automatic emails. The owner stayed on the free plan (customer emails would need Workers Paid at $5/month), and free alerts to himself need his Cloudflare sign-in (Email Routing plus a verified destination), which was deferred. Replies are mailto:/sms: links with ready-written text. Ideas parked for later: phone (web push) notifications, private iCal feed of bookings, reading busy times from his Google or Apple calendar. Spam protection is a hidden honeypot field plus in-memory rate limits (5 requests per IP per hour, 60 per hour overall). The service area text lives in `src/site.config.ts` (`serviceArea`) and isn't editable in Studio.
 - Rendered pages are cached in memory per Durable Object instance (16 entries). Publishing clears the cache.
 - `.node-version` says 24, while `package.json` engines allow `>=22.23.4`. Both work.
 - `npm ci` reports audit advisories that haven't been reviewed yet.
@@ -117,3 +117,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-15 (Claude): Logo watermark. Built into new Studio uploads (`stamped: true`), and shown as an overlay on existing photos everywhere the owner chose.
 - 2026-12-15 (Claude): Watermark made more subtle: 15% opacity on the overlay, in the WebGL carousel and in new Studio uploads.
 - 2026-12-15 (Claude): Booking system. Public /book/ calendar and request form; Studio Bookings dialog (requests accept/decline/cancel/delete, own events, weekly hours and settings); service-area note on Book and Contact; Book link in the menu. Default hours: Sun 9–21, Mon–Fri 17–21, Sat 9–22; 2 days notice; 60 min travel buffer.
+- 2026-12-15 (Claude): Booking workflow: Studio month calendar; multi-day blocks; ready-written email and text replies (received, confirmed, declined with other open dates, cancelled); unanswered requests expire after `expireDays` (default 5); form asks guests, how they heard, and preferred contact; thank-you page shows the reference and Google/.ics calendar buttons.

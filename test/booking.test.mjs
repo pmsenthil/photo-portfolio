@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { Bookings, defaultSettings, cleanSettings, today } from '../online/booking.mjs'
+import { Bookings, defaultSettings, cleanSettings, today, reference } from '../online/booking.mjs'
 
 // A stand-in for the Durable Object's SQL storage, backed by an in-memory database.
 function storage() {
@@ -9,7 +9,7 @@ function storage() {
   return {
     exec(sql, ...params) {
       const statement = db.prepare(sql)
-      const rows = /^\s*(SELECT|WITH)/i.test(sql) ? statement.all(...params) : (statement.run(...params), [])
+      const rows = /^\s*(SELECT|WITH|PRAGMA)/i.test(sql) ? statement.all(...params) : (statement.run(...params), [])
       return { toArray: () => rows, one: () => rows[0], [Symbol.iterator]: () => rows[Symbol.iterator]() }
     },
   }
@@ -112,4 +112,79 @@ test('Settings are validated and pausing closes every date', () => {
   const a = b.availability('2026-06', now)
   assert.deepEqual(a.types, ['Weddings'])
   assert.deepEqual(Object.keys(a.days), ['2026-06-06', '2026-06-13', '2026-06-20', '2026-06-27'])
+})
+
+test('Extra details are stored and checked, and each request gets a reference', () => {
+  const b = fresh()
+  const made = b.request({ ...customer, date: '2026-06-06', start: 600, hours: 2, guests: '150', heard: 'Instagram', contact: 'text' }, 'r', now)
+  assert.match(made.ref, /^PM-[0-9A-F]{6}$/)
+  assert.equal(made.ref, reference(made.id))
+  const saved = b.overview(now).bookings[0]
+  assert.equal(saved.guests, 150)
+  assert.equal(saved.heard, 'Instagram')
+  assert.equal(saved.contact, 'text')
+  assert.equal(saved.ref, made.ref)
+  const base = { ...customer, date: '2026-06-13', start: 600, hours: 2 }
+  assert.throws(() => b.request({ ...base, guests: 0 }, 'r', now), /guests/)
+  assert.throws(() => b.request({ ...base, heard: 'Billboard' }, 'r', now), /hear/)
+  assert.throws(() => b.request({ ...base, contact: 'pigeon' }, 'r', now), /contacted/)
+  // Leaving the optional questions blank is fine; contact defaults to email.
+  b.request({ ...base, guests: '', heard: '' }, 'r', now)
+  assert.equal(b.overview(now).bookings.find((x) => x.date === '2026-06-13').contact, 'email')
+})
+
+test('A date range blocks every day in it', () => {
+  const b = fresh()
+  b.change({ kind: 'event', date: '2026-06-05', until: '2026-06-14', title: 'Vacation' }, now)
+  const days = Object.keys(b.availability('2026-06', now).days)
+  for (const d of ['2026-06-05', '2026-06-06', '2026-06-10', '2026-06-13', '2026-06-14']) assert.ok(!days.includes(d), d)
+  assert.ok(days.includes('2026-06-15') && days.includes('2026-06-04'))
+  assert.throws(() => b.change({ kind: 'event', date: '2026-06-20', until: '2026-06-19', title: 'x' }, now), /last day/)
+  const [range] = b.overview(now).events
+  b.change({ kind: 'remove-event', id: range.id }, now)
+  assert.ok(Object.keys(b.availability('2026-06', now).days).includes('2026-06-10'))
+})
+
+test('Unanswered requests stop holding the time after the set number of days', () => {
+  const b = fresh()
+  const made = b.request({ ...customer, date: '2026-06-20', start: 600, hours: 2 }, 'e', now)
+  const later = new Date(now.getTime() + 6 * 86400000) // default is 5 days
+  const open = (when) => (b.availability('2026-06', when).days['2026-06-20'] || []).some(([t]) => t === 600)
+  assert.ok(!open(now))
+  assert.ok(open(later), 'time reopens after 5 days')
+  const o = b.overview(later)
+  assert.equal(o.pending, 0)
+  assert.equal(o.bookings[0].status, 'expired')
+  // It can still be accepted if the time is free.
+  b.change({ kind: 'decide', id: made.id, decision: 'accept' }, later)
+  assert.equal(b.overview(later).bookings[0].status, 'confirmed')
+  // With expiry turned off, requests hold their time indefinitely.
+  const c = fresh()
+  c.change({ kind: 'settings', settings: { ...defaultSettings(), expireDays: 0 } }, now)
+  c.request({ ...customer, date: '2026-06-20', start: 600, hours: 2 }, 'e', now)
+  assert.ok(!(c.availability('2026-06', later).days['2026-06-20'] || []).some(([t]) => t === 600))
+})
+
+test('Booking data saved before this update keeps working', () => {
+  const sql = storage()
+  // The tables exactly as the first release created them.
+  sql.exec('CREATE TABLE booking_settings (id INTEGER PRIMARY KEY, content TEXT NOT NULL)')
+  sql.exec(`CREATE TABLE bookings (id TEXT PRIMARY KEY, created INTEGER NOT NULL, status TEXT NOT NULL,
+    date TEXT NOT NULL, start INTEGER NOT NULL, minutes INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL,
+    phone TEXT NOT NULL, type TEXT NOT NULL, place TEXT NOT NULL, notes TEXT NOT NULL)`)
+  sql.exec('CREATE TABLE busy (id TEXT PRIMARY KEY, date TEXT NOT NULL, start INTEGER NOT NULL, finish INTEGER NOT NULL, title TEXT NOT NULL)')
+  const old = { ...defaultSettings() }
+  delete old.expireDays
+  sql.exec('INSERT INTO booking_settings VALUES (1, ?)', JSON.stringify(old))
+  sql.exec("INSERT INTO bookings VALUES ('old-1', ?, 'confirmed', '2026-06-06', 600, 120, 'Ravi', 'r@example.com', '8605550000', 'Wedding', '', '')", now.getTime())
+  sql.exec("INSERT INTO busy VALUES ('ev-1', '2026-06-13', 0, 1440, 'Away')")
+  const b = new Bookings(sql)
+  const o = b.overview(now)
+  assert.equal(o.bookings[0].contact, 'email')
+  assert.equal(o.bookings[0].guests, null)
+  assert.equal(o.settings.expireDays, 5)
+  const days = b.availability('2026-06', now).days
+  assert.ok(!days['2026-06-13'])
+  assert.ok(!days['2026-06-06'].some(([t]) => t === 600))
+  new Bookings(sql) // running the upgrade twice is harmless
 })

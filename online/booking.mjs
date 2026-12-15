@@ -8,7 +8,10 @@ import { reject } from './library.mjs'
 export const ZONE = 'America/New_York'
 const DAY = 1440
 const STEP = 30 // start times every 30 minutes
-const HOLDING = ['pending', 'confirmed'] // these block the calendar
+export const HEARD = ['Instagram', 'Facebook', 'Google search', 'Friend or family', 'Returning client', 'Other']
+export const CONTACT = { email: 'Email', call: 'Phone call', text: 'Text message' }
+// A short reference customers can quote, e.g. PM-3F9A2C.
+export const reference = (id) => 'PM-' + String(id).replace(/-/g, '').slice(0, 6).toUpperCase()
 
 export const defaultSettings = () => ({
   open: true,
@@ -27,6 +30,7 @@ export const defaultSettings = () => ({
   buffer: 60, // minutes kept free between commitments for travel
   minHours: 1,
   maxHours: 12,
+  expireDays: 5, // unanswered requests stop holding their time after this many days (0 = never)
   types: [
     'Wedding',
     'Engagement',
@@ -90,6 +94,7 @@ export function cleanSettings(input) {
     buffer: whole(input.buffer ?? base.buffer, 0, 240, 'the travel time between bookings'),
     minHours,
     maxHours,
+    expireDays: whole(input.expireDays ?? base.expireDays, 0, 30, 'how long requests are held'),
     types,
   }
 }
@@ -113,6 +118,29 @@ export class Bookings {
         title TEXT NOT NULL)`,
     )
     sql.exec('CREATE INDEX IF NOT EXISTS busy_date ON busy(date)')
+    // Columns added after the first release (Dec 2026). Adding is safe; old rows get NULL.
+    const add = (table, column, type) => {
+      const have = sql.exec('PRAGMA table_info(' + table + ')').toArray().map((c) => c.name)
+      if (have.includes(column)) return
+      try {
+        sql.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + type)
+      } catch (err) {
+        if (!/duplicate column/i.test(String(err?.message))) throw err
+      }
+    }
+    add('bookings', 'guests', 'INTEGER')
+    add('bookings', 'heard', 'TEXT')
+    add('bookings', 'contact', 'TEXT')
+    add('busy', 'until', 'TEXT') // last day of a multi-day block
+  }
+  // Requests nobody answered in time stop holding the calendar.
+  expire(now = new Date()) {
+    const days = this.settings().expireDays
+    if (days > 0)
+      this.sql.exec(
+        "UPDATE bookings SET status='expired' WHERE status='pending' AND created < ?",
+        now.getTime() - days * 86400000,
+      )
   }
   settings() {
     const row = this.sql.exec('SELECT content FROM booking_settings WHERE id=1').toArray()[0]
@@ -140,13 +168,23 @@ export class Bookings {
         add(r.date, r.start - buffer, end)
         if (end > DAY) add(addDays(r.date, 1), 0, end - DAY) // late events spill past midnight
       }
-    for (const e of this.sql.exec('SELECT date,start,finish FROM busy WHERE date BETWEEN ? AND ?', from, to))
-      add(e.date, e.start === 0 && e.finish === DAY ? 0 : e.start - buffer, e.finish === DAY ? DAY : e.finish + buffer)
+    for (const e of this.sql.exec(
+      'SELECT date,until,start,finish FROM busy WHERE date <= ? AND COALESCE(until,date) >= ?',
+      to,
+      from,
+    )) {
+      if (e.until && e.until > e.date) {
+        // A date range is blocked all day, every day.
+        for (let d = e.date < from ? from : e.date; d <= e.until && d <= to; d = addDays(d, 1)) add(d, 0, DAY)
+      } else
+        add(e.date, e.start === 0 && e.finish === DAY ? 0 : e.start - buffer, e.finish === DAY ? DAY : e.finish + buffer)
+    }
     return out
   }
   // Open start times for every date in a month, with the longest booking each allows.
   availability(month, now = new Date()) {
     if (!/^\d{4}-\d{2}$/.test(month)) reject('Choose a month.')
+    this.expire(now)
     const s = this.settings()
     const first = month + '-01'
     const last = addDays(addDays(first, 32).slice(0, 8) + '01', -1)
@@ -173,7 +211,7 @@ export class Bookings {
       }
       if (slots.length) days[d] = slots
     }
-    return { month, days, types: s.types, minHours: s.minHours, open: s.open, earliest, latest }
+    return { month, days, types: s.types, heard: HEARD, minHours: s.minHours, open: s.open, earliest, latest }
   }
   // A customer's request. Checked again here so two people can't take the same time.
   request(data, ip, now = new Date()) {
@@ -194,6 +232,15 @@ export class Bookings {
     if (!s.types.includes(type)) reject('Please choose a type of event.')
     const place = text(data.place, 160, false, 'the location')
     const notes = note(data.notes, 2000)
+    let guests = null
+    if (data.guests !== undefined && data.guests !== null && data.guests !== '') {
+      guests = Number(data.guests)
+      if (!Number.isInteger(guests) || guests < 1 || guests > 5000) reject('Please check the number of guests.')
+    }
+    const heard = text(data.heard, 40, false, 'how you heard about us')
+    if (heard && !HEARD.includes(heard)) reject('Please choose how you heard about us.')
+    const contact = data.contact === undefined || data.contact === '' ? 'email' : data.contact
+    if (!CONTACT[contact]) reject('Please choose how you would like to be contacted.')
     if (!isDate(data.date)) reject('Please choose a date.')
     const hours = Number(data.hours)
     const slot = (this.availability(data.date.slice(0, 7), now).days[data.date] || []).find(
@@ -205,26 +252,27 @@ export class Bookings {
       reject('Please choose how many hours you need.')
     const id = crypto.randomUUID()
     this.sql.exec(
-      'INSERT INTO bookings (id,created,status,date,start,minutes,name,email,phone,type,place,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, stamp, 'pending', data.date, data.start, hours * 60, name, email, phone, type, place, notes,
+      'INSERT INTO bookings (id,created,status,date,start,minutes,name,email,phone,type,place,notes,guests,heard,contact) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, stamp, 'pending', data.date, data.start, hours * 60, name, email, phone, type, place, notes, guests, heard, contact,
     )
     mine.push(stamp)
     if (this.recent.size > 2000) this.recent.delete(this.recent.keys().next().value)
     this.recent.set(ip, mine)
-    return { id, date: data.date, start: data.start, hours, type }
+    return { id, ref: reference(id), date: data.date, start: data.start, hours, type }
   }
   // Everything Studio shows: requests, upcoming bookings, events and settings.
   overview(now = new Date()) {
-    const from = addDays(today(now), -1)
+    this.expire(now)
+    const from = addDays(today(now), -90) // the Studio calendar shows the last three months too
     const bookings = this.sql
       .exec(
-        `SELECT * FROM bookings WHERE status='pending' OR date >= ? ORDER BY date, start LIMIT 500`,
-        addDays(from, -30),
+        `SELECT * FROM bookings WHERE status IN ('pending','expired') OR date >= ? ORDER BY date, start LIMIT 1000`,
+        from,
       )
       .toArray()
-      .map((b) => ({ ...b, hours: b.minutes / 60 }))
+      .map((b) => ({ ...b, ref: reference(b.id), hours: b.minutes / 60, contact: b.contact || 'email' }))
     const events = this.sql
-      .exec('SELECT * FROM busy WHERE date >= ? ORDER BY date, start LIMIT 500', from)
+      .exec('SELECT * FROM busy WHERE COALESCE(until,date) >= ? ORDER BY date, start LIMIT 1000', from)
       .toArray()
     return {
       today: today(now),
@@ -235,18 +283,25 @@ export class Bookings {
     }
   }
   change(data, now = new Date()) {
+    this.expire(now)
     const kind = data.kind
     if (kind === 'settings') this.saveSettings(data.settings)
     else if (kind === 'event') {
       if (!isDate(data.date) || data.date < addDays(today(now), -1)) reject('Choose a date for the event.')
       const title = text(data.title, 100, true, 'a short title')
-      const allDay = data.allDay === true
+      let until = null
+      if (data.until) {
+        if (!isDate(data.until) || data.until < data.date) reject('The last day must be on or after the first day.')
+        if (data.until > addDays(data.date, 366)) reject('Block at most one year at a time.')
+        if (data.until > data.date) until = data.until
+      }
+      const allDay = data.allDay === true || !!until
       const start = allDay ? 0 : minute(data.start)
       const finish = allDay ? DAY : minute(data.finish)
       if (start === null || finish === null || finish <= start) reject('Check the event times.')
       this.sql.exec(
-        'INSERT INTO busy (id,date,start,finish,title) VALUES (?,?,?,?,?)',
-        crypto.randomUUID(), data.date, start, finish, title,
+        'INSERT INTO busy (id,date,start,finish,title,until) VALUES (?,?,?,?,?,?)',
+        crypto.randomUUID(), data.date, start, finish, title, until,
       )
     } else if (kind === 'remove-event') {
       this.sql.exec('DELETE FROM busy WHERE id=?', String(data.id))
@@ -255,7 +310,8 @@ export class Bookings {
       if (!next) reject('Choose accept or decline.')
       const b = this.sql.exec('SELECT * FROM bookings WHERE id=?', String(data.id)).toArray()[0]
       if (!b) reject('That booking no longer exists.', 404)
-      if (next === 'confirmed' && b.status !== 'pending') reject('Only new requests can be accepted.')
+      if (next === 'confirmed' && !['pending', 'expired'].includes(b.status))
+        reject('Only new or expired requests can be accepted.')
       if (next === 'confirmed') {
         // Warn if something else now overlaps (for example an event added later).
         const clash = (this.blocks(b.date, b.date, 0, b.id).get(b.date) || []).some(

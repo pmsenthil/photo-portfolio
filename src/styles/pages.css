@@ -547,6 +547,7 @@ html.still .cover-frame {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
+  align-items: end;
 }
 .chosen {
   margin-bottom: 18px;
@@ -608,4 +609,53 @@ html.still .cover-frame {
   .times {
     max-height: none;
   }
+}
+.contact-pref {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.contact-pref legend {
+  width: 100%;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.booking label.radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--paper);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.booking label.radio input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: #3d8edb;
+}
+.done-ref strong {
+  letter-spacing: 0.08em;
+}
+.add-calendar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.book-button.ghost {
+  background: transparent;
+  color: var(--paper);
+  margin-top: 10px;
+}
+.book-button.ghost:hover,
+.book-button.ghost:focus-visible {
+  background: var(--paper);
+  color: #0c0d0d;
 }

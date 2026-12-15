@@ -20,6 +20,50 @@ const todayCT = () =>
     new Date(),
   )
 
+// The UTC offset in Connecticut on a given date, e.g. -300 in winter, -240 in summer.
+function offset(date) {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, timeZoneName: 'shortOffset' })
+    .formatToParts(new Date(date + 'T12:00:00Z'))
+    .find((p) => p.type === 'timeZoneName').value // "GMT-5"
+  const [, sign, h, m] = /GMT([+-])(\d+)(?::(\d+))?/.exec(name) || [0, '-', '5', '0']
+  return (sign === '-' ? -1 : 1) * (Number(h) * 60 + Number(m || 0))
+}
+const utc = (date, minutes) => {
+  const t = new Date(Date.parse(date + 'T00:00:00Z') + (minutes - offset(date)) * 60000)
+  return t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+}
+// "Add to calendar" links for the requested time, marked as awaiting confirmation.
+function addToCalendar(date, start, hours, type, place, ref) {
+  const begin = utc(date, start),
+    end = utc(date, start + hours * 60)
+  const title = type + ' photography with PM Senthil (requested)'
+  const details =
+    'Booking request ' + ref + ', awaiting confirmation. https://pmsenthilphotography.com/contact/'
+  const gcal = new URL('https://calendar.google.com/calendar/render')
+  gcal.search = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: begin + '/' + end, details, location: place || '' })
+  document.querySelector('[data-gcal]').href = gcal.href
+  const esc = (v) => String(v).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n')
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//PM Senthil Photography//Booking//EN',
+    'BEGIN:VEVENT',
+    'UID:' + ref + '@pmsenthilphotography.com',
+    'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''),
+    'DTSTART:' + begin,
+    'DTEND:' + end,
+    'SUMMARY:' + esc(title),
+    'DESCRIPTION:' + esc(details),
+    place ? 'LOCATION:' + esc(place) : '',
+    'STATUS:TENTATIVE',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]
+    .filter(Boolean)
+    .join('\r\n')
+  document.querySelector('[data-ics]').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
+}
+
 export function booking() {
   const root = document.querySelector('[data-booking]')
   if (!root) return
@@ -127,6 +171,7 @@ export function booking() {
       if (!typesFilled) {
         const select = $('[data-types]')
         for (const t of data.types) select.append(new Option(t, t))
+        for (const h of data.heard || []) $('[data-heard]').append(new Option(h, h))
         typesFilled = true
       }
       if (!data.open) {
@@ -180,6 +225,8 @@ export function booking() {
         return
       }
       const hours = Number(hoursSel.value)
+      $('[data-done-ref]').textContent = result.booking.ref
+      addToCalendar(date, slot[0], hours, fields.type, fields.place, result.booking.ref)
       $('[data-done-name]').textContent = fields.name.split(' ')[0] + '.'
       $('[data-done-summary]').textContent =
         'Your request for ' + fields.type.toLowerCase() + ' photography on ' + fmtDay(date) + ', ' + fmtTime(slot[0]) + ' – ' + fmtTime(slot[0] + hours * 60) + ', has been sent.'

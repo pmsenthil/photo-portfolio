@@ -1088,3 +1088,184 @@ label.check.inline {
     gap: 0;
   }
 }
+
+/* Bookings: reply buttons, details and the month calendar */
+.booking-actions .reply {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--paper);
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+}
+.booking-actions .reply:hover {
+  border-color: var(--paper);
+}
+.booking-when .ref {
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  margin-top: 4px;
+}
+.booking-facts {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.expired .pill {
+  border-color: #c98b6b;
+  color: #f0b393;
+}
+.booking-card.expired {
+  border-color: #c98b6b80;
+}
+.cal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-bar h3 {
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.3rem;
+}
+.cal-bar button {
+  font-size: 1.6rem;
+  padding: 4px 14px;
+}
+.cal-key {
+  display: flex;
+  gap: 16px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.cal-key .k::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.k.confirmed::before,
+.chip.confirmed {
+  background: #2f7a4f;
+}
+.k.pending::before,
+.chip.pending {
+  background: var(--gold);
+  color: #111;
+}
+.k.event::before,
+.chip.event {
+  background: #4a4d48;
+}
+.cal-head,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-head {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 4px;
+}
+.cal-cell {
+  min-height: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  background: #181a17;
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.cal-cell:hover,
+.cal-cell.chosen {
+  border-color: var(--paper);
+}
+.cal-cell.past {
+  opacity: 0.55;
+}
+.cal-cell.today .cal-num {
+  background: var(--paper);
+  color: #111;
+  border-radius: 10px;
+  padding: 0 6px;
+  align-self: flex-start;
+}
+.cal-num {
+  font-size: 0.85rem;
+}
+.chip {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+}
+.chip.more {
+  background: none;
+  color: var(--muted);
+}
+.cal-day {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+}
+.cal-day h4 {
+  margin: 0 0 10px;
+  font-weight: 500;
+}
+.cal-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cal-row .pill {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.cal-row.pending .pill {
+  background: var(--gold);
+  color: #111;
+}
+.cal-row.confirmed .pill {
+  border-color: #7cc49a;
+  color: #9fe0b9;
+}
+.cal-day .primary {
+  margin-top: 14px;
+}
+@media (max-width: 680px) {
+  .cal-cell {
+    min-height: 54px;
+    padding: 3px;
+  }
+  .chip {
+    font-size: 0;
+    height: 6px;
+    padding: 0;
+  }
+  .chip.more {
+    display: none;
+  }
+}

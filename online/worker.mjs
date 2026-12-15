@@ -106,7 +106,7 @@ export class Portfolio extends DurableObject {
       active,
       draft: !!draft,
       canRestore: !!this.sql.exec("SELECT 1 FROM snapshots WHERE name='previous'").toArray().length,
-      bookingRequests: this.sql.exec("SELECT COUNT(*) AS n FROM bookings WHERE status='pending'").one().n,
+      bookingRequests: (this.bookings.expire(), this.sql.exec("SELECT COUNT(*) AS n FROM bookings WHERE status='pending'").one().n),
     }
   }
   version(id) {

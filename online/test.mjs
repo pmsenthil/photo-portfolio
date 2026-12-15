@@ -319,11 +319,12 @@ const bookPost = (data, headers = {}) =>
     headers: { origin, 'content-type': 'application/json', ...headers },
     body: JSON.stringify(data),
   })
-const asking = { name: 'Test Customer', email: 'test@example.com', phone: '860 555 0123', type: 'Wedding', notes: 'Test only', date: day, start, hours: Math.min(2, most) }
+const asking = { name: 'Test Customer', email: 'test@example.com', phone: '860 555 0123', type: 'Wedding', notes: 'Test only', guests: '80', heard: 'Instagram', contact: 'call', date: day, start, hours: Math.min(2, most) }
 assert.equal((await bookPost(asking, { origin: 'https://example.org' })).status, 403)
 assert.equal((await req('/book/api/request', { method: 'PUT' })).status, 404)
 const sent = await bookPost(asking)
 assert.equal(sent.status, 200, (await sent.clone().json()).error)
+assert.match((await sent.clone().json()).booking.ref, /^PM-[0-9A-F]{6}$/)
 assert.equal((await bookPost(asking)).status, 409) // same time can't be taken twice
 const after = await (await get('/book/api/availability?month=' + nextMonth)).json()
 assert.ok(!(after.days[day] || []).some(([t]) => t === start))
@@ -334,7 +335,12 @@ const id = listed.bookings[0].id
 const accepted = await post('booking', { kind: 'decide', id, decision: 'accept' })
 assert.equal(accepted.bookings[0].status, 'confirmed')
 assert.equal(accepted.pending, 0)
+assert.equal(accepted.bookings[0].guests, 80)
+assert.equal(accepted.bookings[0].contact, 'call')
 await post('booking', { kind: 'event', date: day, title: 'Busy', allDay: true })
+const rangeEnd = Object.keys(after.days).at(-1)
+await post('booking', { kind: 'event', date: day, until: rangeEnd, title: 'Away' })
+assert.deepEqual(Object.keys((await (await get('/book/api/availability?month=' + nextMonth)).json()).days).filter((d) => d >= day && d <= rangeEnd), [])
 assert.ok(!(await (await get('/book/api/availability?month=' + nextMonth)).json()).days[day])
 await post('booking', { kind: 'settings', settings: { ...listed.settings, open: false } })
 assert.deepEqual((await (await get('/book/api/availability?month=' + nextMonth)).json()).days, {})

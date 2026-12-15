@@ -82,12 +82,13 @@ npx wrangler dev --local --ip 127.0.0.1 --port 4391 --persist-to "$(mktemp -d)" 
 
 ## Bookings
 
-Customers book at **pmsenthilphotography.com/book/**. The **Book** link is in the site menu, and the Contact page has a **Book a session** button. They choose an open date and start time on the calendar, say how many hours they need, and fill in their name, email, phone, type of event, location and notes. The page also says you're based in Connecticut and serve Connecticut, New York, New Jersey and Massachusetts, with Rhode Island on request.
+Customers book at **pmsenthilphotography.com/book/**. The **Book** link is in the site menu, and the Contact page has a **Book a session** button. They choose an open date and start time on the calendar, say how many hours they need, and fill in their name, email, phone, type of event, and optionally the number of guests, how they heard about you, their preferred way to be contacted, the location and notes. Afterwards they see a reference number and buttons to add the requested time to Google, Apple or Outlook calendar. The page also says you're based in Connecticut and serve Connecticut, New York, New Jersey and Massachusetts, with Rhode Island on request.
 
 In Studio, choose **Bookings** at the top. A number next to it shows how many new requests are waiting.
 
-- **Requests:** **Accept** or **Decline** each new request. A request holds its time until you decline it. After accepting, use **Email confirmation** to open a ready-written email to the customer. Confirmed bookings can be cancelled, and declined ones deleted.
-- **My events:** add anything that makes you unavailable (other shoots, family plans, travel), either all day or for set hours. Customers can't book those times.
+- **Requests:** **Accept** or **Decline** each new request. Each request shows its reference (like PM-3F9A2C), the customer's preferred way to be contacted, the number of guests, and how they heard about you. The **Email** and **Text** buttons open a ready-written message in your email or messages app (got your request, confirmation, declined with other open dates, or cancellation). Check it and press Send. If you don't answer a request within the number of days set under **Hours** (5 by default), its time opens up again, and the request moves to **Not answered in time**. You can still accept it if the time is free.
+- **Calendar:** a month view of confirmed bookings (green), new requests (gold) and your own events (grey). Tap a day to see what's on, open a booking, remove an event, or **Block this whole day**.
+- **My events:** add anything that makes you unavailable (other shoots, family plans, travel), either all day or for set hours. To block several days in a row, like a vacation, fill in **Last day**. Customers can't book those times.
 - **Hours:** your usual hours for each day of the week, the notice you need, how far ahead people can book, the shortest and longest booking, travel time kept free between bookings, and the list of event types. Untick **Accept booking requests online** to pause booking.
 
 Booking changes take effect right away. They don't use the photo draft or the Publish button. Times are Connecticut time.
