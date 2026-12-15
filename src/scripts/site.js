@@ -105,7 +105,7 @@ function deck(root, frames, labels, stage) {
     if (frames.length <= 1) return
     i = wrap(i + dir, frames.length)
     frames.forEach((el, j) => {
-      if (root === hero) {
+      if (root === hero || root === covers) {
         el.classList.toggle('is-current', i === j)
         el.setAttribute('aria-hidden', String(i !== j))
         el.tabIndex = i === j ? 0 : -1
@@ -122,6 +122,36 @@ const moveHero = hero && deck(hero, $$('.hero-frame'), $$('.hero-caption>div'), 
 const album = find('.album-gallery')
 const moveAlbum =
   album && deck(album, $$('.album-frames a'), $$('.album-caption [aria-live] a'), find('.album-frames'))
+// About page: cover slideshow. It advances on its own every few seconds, and
+// pauses while a visitor points at it, uses its controls, opens a photo or
+// leaves the tab. With reduced motion it only moves when asked.
+const covers = find('[data-covers]')
+if (covers) {
+  const move = deck(covers, $$('.cover-frame'), $$('.covers [aria-live]>div'), find('.cover-frames'))
+  let timer = 0,
+    held = false
+  const schedule = () => {
+    clearTimeout(timer)
+    if (!held && !reduce.matches && !document.hidden && !modal?.open)
+      timer = setTimeout(() => {
+        move(1)
+        schedule()
+      }, 5500)
+  }
+  const hold = (value) => () => {
+    held = value
+    schedule()
+  }
+  covers.addEventListener('pointerenter', hold(true))
+  covers.addEventListener('pointerleave', hold(false))
+  covers.addEventListener('focusin', hold(true))
+  covers.addEventListener('focusout', hold(false))
+  covers.addEventListener('click', schedule)
+  document.addEventListener('visibilitychange', schedule)
+  modal?.addEventListener('close', schedule)
+  reduce.addEventListener('change', schedule)
+  schedule()
+}
 const stage = find('.stage')
 const moveStage = stage && carousel(stage)
 document.addEventListener('keydown', (e) => {

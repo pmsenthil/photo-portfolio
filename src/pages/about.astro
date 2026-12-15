@@ -1,9 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
+import Controls from '../components/Controls.astro'
 import { exhibition } from '../lib/photos'
-const { profile, photos } = exhibition(Astro.locals)
-const p = photos.find((p) => p.link.includes('street')) || photos[0]
+const { profile, photos, featured } = exhibition(Astro.locals)
+// A slideshow of every visible album's cover photo, in album order.
+const slides = featured.length ? featured : photos.slice(0, 1)
+const p = slides[0]
 ---
 
 <BaseLayout title="About" description={profile.bio} cover={p}>
@@ -16,15 +19,33 @@ const p = photos.find((p) => p.link.includes('street')) || photos[0]
     </div>
     {
       p && (
-        <figure>
-          <a href={p.full} data-open={p.id}>
-            <Print photo={p} priority sizes="(max-width: 850px) 92vw,48vw" />
-          </a>
+        <figure class="covers" data-covers aria-roledescription="slideshow" aria-label="Album covers">
+          <div class="cover-frames">
+            {slides.map((s, i) => (
+              <a
+                href={s.full}
+                data-open={s.id}
+                class:list={['cover-frame', { 'is-current': i === 0 }]}
+                aria-label={'View ' + s.title + ' full screen'}
+                aria-hidden={i !== 0 ? 'true' : undefined}
+                tabindex={i === 0 ? 0 : -1}
+              >
+                <Print photo={s} priority={i === 0} eager={i < 2} sizes="(max-width: 850px) 92vw,48vw" />
+              </a>
+            ))}
+          </div>
           <figcaption>
-            <a class="under" href={p.link}>
-              {p.title}
-            </a>{' '}
-            <span>{p.album}</span>
+            <div aria-live="polite">
+              {slides.map((s, i) => (
+                <div hidden={i !== 0}>
+                  <a class="under" href={s.link}>
+                    {s.title}
+                  </a>{' '}
+                  <span>{s.album}</span>
+                </div>
+              ))}
+            </div>
+            <Controls total={slides.length} label="album cover" />
           </figcaption>
         </figure>
       )
