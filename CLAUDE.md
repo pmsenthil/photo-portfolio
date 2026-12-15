@@ -97,7 +97,7 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - `.node-version` says 24, while `package.json` engines allow `>=22.23.4`. Both work.
 - `npm ci` reports audit advisories that haven't been reviewed yet.
 - The `codex/photography-exhibition` branch is fully merged into `main` (nothing pending).
-- Cloudflare Workers Builds occasionally fails a production build that builds cleanly locally (seen twice on 2026-12-14). Build logs are only in the Cloudflare dashboard. If a clean local `npm ci && npm run build && npm run build:online && npx wrangler deploy --dry-run` passes, retry with an empty commit; the live site keeps the last good version meanwhile.
+- Pushing a `claude/*` branch makes Workers Builds try a non-production build, which fails (status `failure` on that commit). It is harmless. After a fast-forward merge, `main` has the same commit, so that old failure shows first. Wait for the newer check run that started after the push to `main` before judging the production deploy. Retries made on 2026-12-14 were unnecessary.
 
 ## Change log
 
