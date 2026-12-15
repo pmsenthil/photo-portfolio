@@ -152,6 +152,53 @@ if (covers) {
   reduce.addEventListener('change', schedule)
   schedule()
 }
+// Album Index view on computers and tablets: size the grid so every photo,
+// with its title, fits on one screen below the album heading. More photos
+// means smaller prints. Phones keep the normal scrolling grid.
+const sheet = find('.album .contact-sheet')
+if (sheet) {
+  const wide = matchMedia('(min-width: 681px)')
+  const fit = () => {
+    const items = [...sheet.children]
+    // Use the typical photo shape in this album to choose the layout.
+    const ratios = items
+      .map((a) => {
+        const img = a.querySelector('img')
+        return img ? img.width / img.height : 1.5
+      })
+      .sort((x, y) => x - y)
+    const ratio = ratios[Math.floor(ratios.length / 2)] || 1.5
+    sheet.classList.remove('fitted')
+    if (!wide.matches || !sheet.offsetParent || !items.length) return
+    const gapX = 22,
+      gapY = 18,
+      label = 30
+    const top = sheet.getBoundingClientRect().top + scrollY
+    const width = sheet.clientWidth
+    const height = innerHeight - top - 22 - 20
+    let best = null
+    for (let cols = 1; cols <= items.length; cols++) {
+      const rows = Math.ceil(items.length / cols)
+      const cellW = (width - (cols - 1) * gapX) / cols
+      const cellH = (height - (rows - 1) * gapY) / rows - label
+      if (cellH <= 0) continue
+      const size = Math.min(cellW, cellH * ratio)
+      if (!best || size > best.size) best = { size, cols, cellH }
+    }
+    // With a very large album the prints would become too small to see;
+    // keep a usable size and let the page scroll instead.
+    const cellH = Math.max(best?.cellH || 0, 56)
+    const cols = best?.cols || Math.max(1, Math.floor(width / (56 * ratio)))
+    sheet.style.setProperty('--cols', cols)
+    sheet.style.setProperty('--cell-h', Math.floor(cellH) + 'px')
+    sheet.classList.add('fitted')
+  }
+  fit()
+  addEventListener('resize', fit, { passive: true })
+  wide.addEventListener('change', fit)
+  sheet.closest('[data-switch]')?.addEventListener('modechange', fit)
+  document.fonts?.ready.then(fit)
+}
 const stage = find('.stage')
 const moveStage = stage && carousel(stage)
 document.addEventListener('keydown', (e) => {

@@ -97,6 +97,7 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - `.node-version` says 24, while `package.json` engines allow `>=22.23.4`. Both work.
 - `npm ci` reports audit advisories that haven't been reviewed yet.
 - The `codex/photography-exhibition` branch is fully merged into `main` (nothing pending).
+- Cloudflare Workers Builds occasionally fails a production build that builds cleanly locally (seen twice on 2026-12-14). Build logs are only in the Cloudflare dashboard. If a clean local `npm ci && npm run build && npm run build:online && npx wrangler deploy --dry-run` passes, retry with an empty commit; the live site keeps the last good version meanwhile.
 
 ## Change log
 
@@ -106,3 +107,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-14 (Claude): Added `profile.youtube` (YouTube channel field). `Social.astro` now draws the official Facebook, Instagram (gradient) and YouTube logos in brand colors (outlines from Simple Icons, CC0) instead of the monoline icons.
 - 2026-12-14 (Claude): Added the white-and-blue exhibition mount to album pages and the full-screen viewer (CSS only; photo files unchanged).
 - 2026-12-14 (Claude): About page photo became a cross-fading slideshow of every visible album's cover (`featured`), with caption, counter and arrows; auto-advances every 5.5 s, pauses on hover/focus/hidden tab/open viewer, and stays still under reduced motion.
+- 2026-12-14 (Claude): Album Index view fits on one screen on computers and tablets (≥681px): `site.js` picks the column count and `--cell-h` so all prints and titles fit below the heading, shrinking as photos are added (minimum 56px print height, then it scrolls). Phones keep the scrolling grid.

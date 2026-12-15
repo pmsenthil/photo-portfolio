@@ -470,3 +470,30 @@
 .contact-sheet img {
   --mat: clamp(12px, 1.1vw, 15px);
 }
+/* Computers and tablets: the album Index fits on one screen (see site.js). */
+.contact-sheet.fitted {
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 18px 22px;
+  align-items: end;
+  padding: 22px 0 20px;
+}
+.contact-sheet.fitted a {
+  gap: 8px;
+  justify-items: center;
+  font-size: 0.92rem;
+  line-height: 22px;
+  min-width: 0;
+}
+.contact-sheet.fitted img {
+  --mat: clamp(9px, calc(var(--cell-h) * 0.06), 14px);
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--cell-h);
+}
+.contact-sheet.fitted span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
