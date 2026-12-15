@@ -211,6 +211,8 @@ export function applyChange(snapshot, data, image) {
     ) {
       album.photos.splice(album.photos.indexOf(photo), 1)
       album.photos.unshift(photo)
+      // The chosen cover shows from today; the daily rotation continues from it.
+      album.coverDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
     }
   } else reject('Unknown edit.')
   return album.key

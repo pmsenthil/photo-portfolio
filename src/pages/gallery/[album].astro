@@ -15,6 +15,6 @@ const next = albums[(index + 1) % albums.length]
 const selection = album.photos.length > 1 ? photos.filter((p) => p.link === album.url) : photos
 ---
 
-<BaseLayout title={album.title} description={album.description} images={selection} cover={album.photos[0]}>
+<BaseLayout title={album.title} description={album.description} images={selection} cover={album.cover ?? album.photos[0]}>
   <Gallery album={album} next={next} />
 </BaseLayout>

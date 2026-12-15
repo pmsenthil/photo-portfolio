@@ -32,7 +32,7 @@ const covers = albums.filter((a) => a.photos.length)
           <div class="prints" aria-hidden="true">
             {covers.map((a, i) => (
               <div class="plane" data-offset={i === 0 ? '0' : i === covers.length - 1 ? '-1' : String(i)}>
-                <Print photo={a.photos[0]} sizes="(max-width: 680px) 84vw, 56vw" decorative />
+                <Print photo={a.cover} sizes="(max-width: 680px) 84vw, 56vw" decorative />
               </div>
             ))}
           </div>
@@ -66,7 +66,7 @@ const covers = albums.filter((a) => a.photos.length)
       albums.map((a) => (
         <a href={a.url} class="register-line">
           {a.photos.length ? (
-            <Print photo={a.photos[0]} sizes="(max-width: 680px) 24vw, 155px" decorative />
+            <Print photo={a.cover} sizes="(max-width: 680px) 24vw, 155px" decorative />
           ) : (
             <span class="no-print">
               <Icon name="aperture" size={32} />

@@ -4,7 +4,7 @@ import catalog from '../src/lib/catalog.json'
 import editor from '../.online/editor.json'
 import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
-import { Bookings } from './booking.mjs'
+import { Bookings, today } from './booking.mjs'
 
 const safe = {
   'Content-Security-Policy':
@@ -277,7 +277,8 @@ export class Portfolio extends DurableObject {
     if (!snapshot) return new Response(null, { status: 204 })
     const library = visibleLibrary(snapshot.library)
     if (!pages(library).includes(path)) return missing()
-    const key = snapshot.version + ':' + path
+    // Covers rotate daily, so a page rendered yesterday is not reused today.
+    const key = snapshot.version + ':' + today() + ':' + path
     const html = this.rendered.get(key) || (await renderPage(path, library))
     if (!draft && html.length < 2000000) {
       if (this.rendered.size >= 16) this.rendered.delete(this.rendered.keys().next().value)

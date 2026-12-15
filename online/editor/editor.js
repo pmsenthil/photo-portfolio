@@ -1,4 +1,15 @@
 'use strict'
+// Today's cover: covers rotate daily through an album's visible photos
+// (same rule as src/lib/rotation.mjs on the website).
+function coverToday(album, photos = album.photos) {
+  const visible = photos.filter((p) => !p.hidden)
+  if (visible.length < 2) return visible[0]
+  const day = (d) => Math.round(Date.parse(d + 'T00:00:00Z') / 86400000)
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(album.coverDay || '') ? album.coverDay : '2026-12-15'
+  const k = day(today) - day(start)
+  return visible[((k % visible.length) + visible.length) % visible.length]
+}
 const byId = (id) => document.getElementById(id)
 const editor = byId('dialog'),
   form = byId('edit'),
@@ -177,7 +188,7 @@ function render(result, target) {
   renderAlbums(albums)
   byId('album-title').textContent = active.title
   byId('description').textContent = active.description
-  const cover = active.photos.find((p) => !p.hidden)
+  const cover = coverToday(active)
   const count = active.photos.length
   byId('summary').textContent =
     (active.hidden ? 'Album hidden · ' : '') +
@@ -187,7 +198,7 @@ function render(result, target) {
         (matchMedia('(pointer: coarse)').matches
           ? 'Drag the Move handle or tap it to choose a position.'
           : 'Drag a photo or click Move to reorder.') +
-        ' The first visible photo is the cover.'
+        ' The cover changes every day to the next photo.'
       : count
         ? '1 photo · Select the photo to edit it.'
         : 'Choose Add photos to start this album.')
@@ -219,7 +230,7 @@ function render(result, target) {
       if (image.getAttribute('src') !== p.thumb) image.src = p.thumb
       tile.querySelector('strong').textContent = p.title
       tile.querySelector('strong').title = p.title
-      const flag = p.hidden ? 'Hidden' : p === cover ? 'Cover' : ''
+      const flag = p.hidden ? 'Hidden' : p === cover ? 'Cover today' : ''
       markPosition(tile, i, flag)
       const control = (selector, label, handler) => {
         const button = tile.querySelector(selector)
@@ -636,7 +647,7 @@ function organize(kind, item) {
     const last =
       !active.hidden && !item.hidden && !active.photos.some((other) => other !== item && !other.hidden)
     byId('organize-hint').textContent = move
-      ? 'The first visible photo is the album cover.'
+      ? 'The album cover changes every day, in this order.'
       : (last ? 'This leaves the album empty. ' : '') +
         'You can restore this photo under Removed photos until you publish.'
     byId('organize-save').textContent = move ? 'Move photo' : 'Remove from album'
@@ -843,7 +854,7 @@ function placeDrag() {
   drag.target = target
   const preview = list === grid ? active.photos.slice() : null
   if (preview) preview.splice(target, 0, preview.splice(index, 1)[0])
-  const cover = preview?.find((p) => !p.hidden)
+  const cover = preview && coverToday(active, preview)
   tiles.forEach((item, i) => {
     const to =
       i === index ? target : i > index && i <= target ? i - 1 : i < index && i >= target ? i + 1 : i
@@ -853,7 +864,7 @@ function placeDrag() {
     if (!transform && !item.style.transform) return
     item.style.transform = transform
     if (preview)
-      markPosition(item, to, preview[to].hidden ? 'Hidden' : preview[to] === cover ? 'Cover' : '')
+      markPosition(item, to, preview[to].hidden ? 'Hidden' : preview[to] === cover ? 'Cover today' : '')
   })
 }
 function scrollDrag() {
@@ -881,12 +892,12 @@ function cancelDrag(dropped = false) {
   ghost.remove()
   list.classList.remove('dragging')
   tile.classList.remove('lifted')
-  const cover = active.photos.find((p) => !p.hidden)
+  const cover = coverToday(active)
   tiles.forEach((item, i) => {
     item.style.transform = ''
     if (list === grid && !dropped) {
       const p = active.photos[i]
-      markPosition(item, i, p.hidden ? 'Hidden' : p === cover ? 'Cover' : '')
+      markPosition(item, i, p.hidden ? 'Hidden' : p === cover ? 'Cover today' : '')
     }
   })
   if (list.hasPointerCapture(pointerId)) list.releasePointerCapture(pointerId)
