@@ -79,7 +79,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 31 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
+npm test             # 30 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
