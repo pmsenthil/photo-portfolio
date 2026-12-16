@@ -68,3 +68,15 @@ test('A failed connection is not remembered, so it is tried again next time', as
     globalThis.fetch = realFetch
   }
 })
+
+test('An older places table gains the search-text column, and old misses are retried', () => {
+  const db = storage()
+  db.exec('CREATE TABLE places (key TEXT PRIMARY KEY, lng REAL, lat REAL, found INTEGER NOT NULL, checked INTEGER NOT NULL)')
+  db.exec('INSERT INTO places VALUES (?,?,?,?,?)', 'oslo, norway|norway', null, null, 0, Date.now())
+  db.exec('INSERT INTO places VALUES (?,?,?,?,?)', 'avon|connecticut', -72.83, 41.81, 1, Date.now())
+  const g = new Geocoder(db)
+  new Geocoder(db) // safe to repeat
+  const { known, missing } = g.positions([{ place: 'Oslo, Norway', region: 'Norway' }, { place: 'Avon', region: 'Connecticut' }])
+  assert.deepEqual(known, { 'avon|connecticut': [-72.83, 41.81] })
+  assert.deepEqual(missing.map((m) => m.query), ['Oslo, Norway'])
+})

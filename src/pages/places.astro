@@ -2,7 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
 import { exhibition } from '../lib/photos'
-import { geoMercator, geoPath, geoCentroid, geoCircle } from 'd3-geo'
+import { resolveRegion } from '../lib/regions.mjs'
+import { geoMercator, geoPath, geoCentroid, geoCircle, geoArea } from 'd3-geo'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 import { feature } from 'topojson-client'
 import us from 'us-atlas/states-10m.json'
@@ -20,6 +21,8 @@ function regions(raw: unknown, key: string) {
 }
 const states = regions(us, 'states')
 const countries = regions(globe, 'countries')
+// The state or country a photo is in, however it was typed ("Tamil Nadu, India", "Oslo, Norway", "CT").
+const regionOf = (p: { place?: string; region?: string }): string | undefined => resolveRegion(p.place, p.region)?.name
 const shapes = [...countries, ...states].filter(
   (s) => s.properties.name !== 'United States of America' && s.properties.name !== 'Antarctica',
 )
@@ -34,11 +37,12 @@ const pinsByKey = new Map<string, Pin>()
 placed.forEach((p, i) => {
   const key = placeKey(p.place, p.region)
   const known = coords[key]
-  const shape = shapeOf(p.region)
+  const region = regionOf(p)
+  const shape = shapeOf(region)
   const deathValley = p.sourceTitle === 'DeathValley Sunnyday' && p.region === 'California'
   const lnglat = known ?? (deathValley ? [-116.9, 36.4] : shape ? (geoCentroid(shape) as [number, number]) : null)
   if (!lnglat) return
-  const pin = pinsByKey.get(key) ?? { key, name: p.place || p.region || '', region: p.region, lnglat, photos: [] }
+  const pin = pinsByKey.get(key) ?? { key, name: (p.place || p.region || '').split(',')[0].trim(), region, lnglat, photos: [] as number[] }
   pin.photos.push(i)
   pinsByKey.set(key, pin)
 })
@@ -70,8 +74,17 @@ const points = new Map(pinList.map((p) => [p.key, projection(p.lnglat) as [numbe
 
 // The view each pin zooms to: its state or country with the other pins in it,
 // padded and shaped like the map. Small places get a sensible minimum size.
+// A country's main land only, so far-off islands (Norway's Svalbard) don't widen the view.
+function mainland(shape: ReturnType<typeof shapeOf>) {
+  const g = shape?.geometry
+  if (!shape || g?.type !== 'MultiPolygon') return shape
+  const biggest = g.coordinates.reduce((a, b) =>
+    geoArea({ type: 'Polygon', coordinates: a }) >= geoArea({ type: 'Polygon', coordinates: b }) ? a : b,
+  )
+  return { ...shape, geometry: { type: 'Polygon' as const, coordinates: biggest } } as typeof shape
+}
 function viewFor(pin: Pin) {
-  const shape = shapeOf(pin.region)
+  const shape = mainland(shapeOf(pin.region))
   const near = pinList.filter((q) => q.region === pin.region).map((q) => points.get(q.key)!)
   let [[x0, y0], [x1, y1]] = shape ? path.bounds(shape) : [points.get(pin.key)!, points.get(pin.key)!]
   for (const [x, y] of near) {
@@ -109,7 +122,7 @@ const startScale = Number(startView.split(' ')[2]) / W
             <svg viewBox={startView} data-full={'0 0 ' + W + ' ' + H} role="group" aria-label="Map of places">
               {background.map((s) => (
                 <path
-                  class:list={['state', { active: s.name === placed[0].region }]}
+                  class:list={['state', { active: s.name === regionOf(placed[0]) }]}
                   d={s.d}
                   data-region={s.name}
                   vector-effect="non-scaling-stroke"
@@ -173,13 +186,13 @@ const startScale = Number(startView.split(' ')[2]) / W
               href={p.full}
               class:list={['place-thumb', { current: i === 0 }]}
               data-place={i}
-              data-state={p.region}
+              data-state={regionOf(p)}
               data-key={placeKey(p.place, p.region)}
               aria-pressed={i === 0 ? 'true' : 'false'}
               aria-label={p.title + ', ' + (p.place || p.region)}
             >
               <Print photo={p} priority={i < 6} sizes="(max-width: 850px) 30vw, 14vw" decorative />
-              <span>{p.place || p.region}</span>
+              <span>{(p.place || p.region || '').split(',')[0]}</span>
             </a>
           ))
         }

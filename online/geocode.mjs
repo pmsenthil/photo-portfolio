@@ -4,21 +4,38 @@
 // sent, never photos or camera GPS, and results are town-level positions.
 // Lookups run in the background after a page is shown, at most one a second
 // (Nominatim's usage policy), and failures are retried after a week.
-const STATES = new Set(
-  'Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware Florida Georgia Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada Ohio Oklahoma Oregon Pennsylvania Tennessee Texas Utah Vermont Virginia Washington Wisconsin Wyoming'
-    .split(' ')
-    .concat(['New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Rhode Island', 'South Carolina', 'South Dakota', 'West Virginia', 'District of Columbia']),
-)
+import { resolveRegion } from '../src/lib/regions.mjs'
+
 const RETRY = 7 * 86400000
 const AGENT = 'PMSenthilPhotography/1.0 (+https://pmsenthilphotography.com/; pmsenthil@gmail.com)'
 
 export const placeKey = (place, region) =>
   [place, region].map((v) => String(v || '').trim().toLowerCase()).join('|')
 
+// The text sent to the lookup: the place and region as typed, with US state
+// codes spelled out and "United States" added for US places ("Avon, CT" →
+// "Avon, Connecticut, United States"). Places abroad go as typed, e.g.
+// "Salem, Tamil Nadu, India" or "Oslo, Norway".
 export function placeQuery(place, region) {
-  const parts = [place, region].map((v) => String(v || '').trim()).filter(Boolean)
-  if (STATES.has(String(region || '').trim())) parts.push('United States')
-  return [...new Set(parts)].join(', ')
+  const hit = resolveRegion(place, region)
+  const parts = [place, region]
+    .flatMap((v) => String(v || '').split(','))
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .map((v) => (hit?.state && /^[A-Za-z]{2}$/.test(v) ? hit.state : v))
+  if (hit?.state && !parts.some((v) => /^(usa?|u\.s\.a?\.?|united states( of america)?|america)$/i.test(v)))
+    parts.push('United States')
+  const seen = new Set()
+  return parts.filter((v) => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase())).join(', ')
+}
+
+// A simpler second try: the first part of the place name and its country.
+export function fallbackQuery(place, region) {
+  const town = String(place || '').split(',')[0].trim()
+  const hit = resolveRegion(place, region)
+  if (!town || !hit) return null
+  const parts = [town, hit.state, hit.state ? 'United States' : hit.country].filter(Boolean)
+  return parts.filter((v, i) => parts.findIndex((w) => w.toLowerCase() === v.toLowerCase()) === i).join(', ')
 }
 
 export class Geocoder {
@@ -29,6 +46,15 @@ export class Geocoder {
     sql.exec(
       'CREATE TABLE IF NOT EXISTS places (key TEXT PRIMARY KEY, lng REAL, lat REAL, found INTEGER NOT NULL, checked INTEGER NOT NULL)',
     )
+    // Added later: the search text used, so a place that wasn't found is tried
+    // again straight away when the search text improves.
+    const columns = sql.exec('PRAGMA table_info(places)').toArray().map((c) => c.name)
+    if (!columns.includes('query'))
+      try {
+        sql.exec('ALTER TABLE places ADD COLUMN query TEXT')
+      } catch {
+        /* already added */
+      }
   }
   // Known positions for these photos, and the places still to look up.
   positions(photos, now = Date.now()) {
@@ -40,7 +66,11 @@ export class Geocoder {
     for (const [key, p] of wanted) {
       const row = rows.get(key)
       if (row?.found) known[key] = [row.lng, row.lat]
-      else if (!row || now - row.checked > RETRY) missing.push({ key, query: placeQuery(p.place, p.region) })
+      else {
+        const query = placeQuery(p.place, p.region)
+        if (!row || now - row.checked > RETRY || row.query !== query)
+          missing.push({ key, query, fallback: fallbackQuery(p.place, p.region) })
+      }
     }
     return { known, missing }
   }
@@ -48,25 +78,32 @@ export class Geocoder {
   lookup(missing, limit = 8) {
     if (this.running || !missing.length) return this.running
     this.running = (async () => {
-      for (const [i, { key, query }] of missing.slice(0, limit).entries()) {
-        if (i) await new Promise((r) => setTimeout(r, 1100))
+      let sent = 0
+      const search = async (q) => {
+        if (sent++) await new Promise((r) => setTimeout(r, 1100))
+        const url = new URL(this.url)
+        url.search = new URLSearchParams({ q, format: 'jsonv2', limit: '1', 'accept-language': 'en' })
+        const response = await fetch(url, { headers: { 'User-Agent': AGENT, Accept: 'application/json' } })
+        if (!response.ok) throw new Error('lookup unavailable') // try again on a later visit
+        const [first] = await response.json()
+        const lng = Number(first?.lon),
+          lat = Number(first?.lat)
+        if (Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+          return [Math.round(lng * 1000) / 1000, Math.round(lat * 1000) / 1000] // about 100 m: town level
+        return null
+      }
+      for (const { key, query, fallback } of missing.slice(0, limit)) {
         let hit = null
         try {
-          const url = new URL(this.url)
-          url.search = new URLSearchParams({ q: query, format: 'jsonv2', limit: '1', 'accept-language': 'en' })
-          const response = await fetch(url, { headers: { 'User-Agent': AGENT, Accept: 'application/json' } })
-          if (!response.ok) continue // try again on a later visit
-          const [first] = await response.json()
-          const lng = Number(first?.lon),
-            lat = Number(first?.lat)
-          if (Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
-            hit = [Math.round(lng * 1000) / 1000, Math.round(lat * 1000) / 1000] // about 100 m: town level
+          hit = await search(query)
+          // Not found as typed: try just the town and its country.
+          if (!hit && fallback && fallback !== query) hit = await search(fallback)
         } catch {
           continue
         }
         this.sql.exec(
-          'INSERT OR REPLACE INTO places (key,lng,lat,found,checked) VALUES (?,?,?,?,?)',
-          key, hit?.[0] ?? null, hit?.[1] ?? null, hit ? 1 : 0, Date.now(),
+          'INSERT OR REPLACE INTO places (key,lng,lat,found,checked,query) VALUES (?,?,?,?,?,?)',
+          key, hit?.[0] ?? null, hit?.[1] ?? null, hit ? 1 : 0, Date.now(), query,
         )
       }
     })().finally(() => (this.running = null))
