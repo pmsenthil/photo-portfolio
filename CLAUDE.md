@@ -61,6 +61,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 - Album pages (large photo and Index grid) and the full-screen viewer show every photo in a CSS "exhibition mount": white mat with a soft blue edge (end of `src/styles/gallery.css`; viewer sizing in `viewer.css` via `--ratio` set in `viewer.js`). The owner accepted a double frame on older photos that already have a frame baked in. Homepage carousel, album covers and About/Contact images are unframed.
 - Logo watermark (`public/brand/watermark.png`, centered, 46% of photo width, 15% opacity (was 25% until 2026-12-15)). Studio stamps it into new uploads' web copies and sets `photo.stamped`. Photos without `stamped` get a CSS/JS overlay (`src/scripts/watermark.js`, `<img data-wm>` from `Print.astro`) on album pages, Index, viewer, homepage hero, About slideshow and CSS-fallback carousel; the WebGL carousel draws it into the texture (`ribbon.js`). Collections list thumbnails, Places and Contact images have no watermark.
 - Album covers rotate daily (`src/lib/rotation.mjs`, mirrored as `coverToday()` in `online/editor/editor.js`): cover index = days since `album.coverDay` (set when a cover is chosen in Studio) or `ROTATION_START` (2026-12-15), modulo the number of visible photos, by Connecticut date. `exhibition()` adds `album.cover`, used by `featured` (homepage hero and About slideshow), the Collections carousel and list, and album share images. Album page photo order is unchanged. The rendered-page cache key includes the day.
+- Places map: one pin per distinct place+region. Town positions come from OpenStreetMap Nominatim, looked up server-side in the background (`online/geocode.mjs`, table `places`, at most one request a second, failures retried after 7 days, coordinates rounded to about 100 m) and passed to the page as `library.coords`. Until a position is known (and on the static fallback build) a pin sits at its state or country centroid. The page fits all pins, and selecting a place zooms the SVG viewBox to its region (`data-view`). Pins and labels keep the same size on screen, and only the selected pin shows its label. An OpenStreetMap credit shows once positions exist. `GEOCODE_URL` can point to a local stand-in for tests.
 - Make targeted changes that fit the existing look. Don't redesign unrelated parts. Add no new frameworks, services or paid tools without his approval.
 
 ## Workflow for every request
@@ -80,7 +81,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 35 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
+npm test             # 38 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -120,3 +121,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-15 (Claude): Booking system. Public /book/ calendar and request form; Studio Bookings dialog (requests accept/decline/cancel/delete, own events, weekly hours and settings); service-area note on Book and Contact; Book link in the menu. Default hours: Sun 9–21, Mon–Fri 17–21, Sat 9–22; 2 days notice; 60 min travel buffer.
 - 2026-12-15 (Claude): Booking workflow: Studio month calendar; multi-day blocks; ready-written email and text replies (received, confirmed, declined with other open dates, cancelled); unanswered requests expire after `expireDays` (default 5); form asks guests, how they heard, and preferred contact; thank-you page shows the reference and Google/.ics calendar buttons.
 - 2026-12-15 (Claude): Daily rotating album covers (next visible photo each day at midnight CT, wrapping around; one-photo albums unchanged; choosing a cover in Studio restarts the rotation from it). Studio shows "Cover today".
+- 2026-12-15 (Claude): Places map: separate pins for each town (any country) using OpenStreetMap lookups, and zooming to the selected place's state or country. One place is still listed per photo.

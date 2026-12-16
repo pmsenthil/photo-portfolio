@@ -5,6 +5,7 @@ import editor from '../.online/editor.json'
 import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
 import { Bookings, today } from './booking.mjs'
+import { Geocoder } from './geocode.mjs'
 
 const safe = {
   'Content-Security-Policy':
@@ -71,6 +72,7 @@ export class Portfolio extends DurableObject {
     this.sql = ctx.storage.sql
     this.access = new Access(this.sql, env)
     this.bookings = new Bookings(this.sql)
+    this.geocoder = new Geocoder(this.sql, env)
     this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
     this.sql.exec(
       'CREATE TABLE IF NOT EXISTS photos (id TEXT, width INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(id,width))',
@@ -275,10 +277,17 @@ export class Portfolio extends DurableObject {
     const snapshot = draft ? this.current() : this.read('live')
     // Until the first publication the original static build remains authoritative.
     if (!snapshot) return new Response(null, { status: 204 })
-    const library = visibleLibrary(snapshot.library)
+    let library = visibleLibrary(snapshot.library)
     if (!pages(library).includes(path)) return missing()
     // Covers rotate daily, so a page rendered yesterday is not reused today.
-    const key = snapshot.version + ':' + today() + ':' + path
+    let key = snapshot.version + ':' + today() + ':' + path
+    if (path === '/places/') {
+      // Town positions for the map; any not known yet are looked up after this visit.
+      const { known, missing: unknown } = this.geocoder.positions(library.albums.flatMap((a) => a.photos))
+      library = { ...library, coords: known }
+      key += ':' + Object.keys(known).length
+      if (unknown.length) this.ctx.waitUntil(this.geocoder.lookup(unknown))
+    }
     const html = this.rendered.get(key) || (await renderPage(path, library))
     if (!draft && html.length < 2000000) {
       if (this.rendered.size >= 16) this.rendered.delete(this.rendered.keys().next().value)

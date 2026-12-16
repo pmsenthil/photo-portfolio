@@ -167,6 +167,7 @@ html.still .cover-frame {
   max-height: 48svh;
 }
 .map .state {
+  vector-effect: non-scaling-stroke;
   fill: #242627;
   stroke: #4d5051;
   stroke-width: 1;
@@ -202,6 +203,15 @@ html.still .cover-frame {
   fill: #f5f2ea;
   stroke: #121415;
   stroke-width: 2;
+}
+.map .pin text {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.map .pin.selected text,
+.map .pin:hover text,
+.map .pin:focus-visible text {
+  opacity: 1;
 }
 .map .pin text {
   paint-order: stroke;
@@ -658,4 +668,14 @@ html.still .cover-frame {
 .book-button.ghost:focus-visible {
   background: var(--paper);
   color: #0c0d0d;
+}
+.map > svg {
+  aspect-ratio: 580 / 440;
+  overflow: hidden;
+}
+.map-credit {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  opacity: 0.8;
 }

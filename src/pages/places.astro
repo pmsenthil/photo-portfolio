@@ -2,12 +2,16 @@
 import BaseLayout from '../layouts/BaseLayout.astro'
 import Print from '../components/Print.astro'
 import { exhibition } from '../lib/photos'
-import { geoMercator, geoPath, geoCentroid } from 'd3-geo'
+import { geoMercator, geoPath, geoCentroid, geoCircle } from 'd3-geo'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 import { feature } from 'topojson-client'
 import us from 'us-atlas/states-10m.json'
 import globe from 'world-atlas/countries-110m.json'
 const { photos } = exhibition(Astro.locals)
+// Town positions looked up by the server (see online/geocode.mjs), keyed "place|region".
+const coords = ((Astro.locals.library as { coords?: Record<string, [number, number]> } | undefined)?.coords ?? {})
+const placeKey = (place?: string, region?: string) =>
+  [place, region].map((v) => String(v || '').trim().toLowerCase()).join('|')
 
 const placed = photos.filter((p) => p.place || p.region)
 function regions(raw: unknown, key: string) {
@@ -16,35 +20,82 @@ function regions(raw: unknown, key: string) {
 }
 const states = regions(us, 'states')
 const countries = regions(globe, 'countries')
-const local = placed.every(
-  (p) => !p.region || ['California', 'Arizona', 'Nevada', 'Utah'].includes(p.region),
-)
-const world = placed.some((p) => p.region && !states.some((s) => s.properties.name === p.region))
-const projection = geoMercator().clipExtent([
-  [0, 0],
-  [580, 440],
-])
-if (local) projection.center([-117.35, 36.2]).translate([290, 220]).scale(1520)
-else if (world) projection.center([0, 20]).translate([290, 220]).scale(90)
-else projection.center([-98, 39]).translate([290, 220]).scale(490)
-const path = geoPath(projection).digits(1)
 const shapes = [...countries, ...states].filter(
   (s) => s.properties.name !== 'United States of America' && s.properties.name !== 'Antarctica',
 )
-const background = shapes.map((s) => ({ name: s.properties.name, d: path(s) })).filter((s) => s.d)
-const once = new Set()
-const pins = placed
-  .map((p, i) => {
-    const region = shapes.find((s) => s.properties.name === p.region)
-    if (!region || once.has(p.region)) return null
-    once.add(p.region)
-    const deathValley = p.sourceTitle === 'DeathValley Sunnyday' && p.region === 'California'
-    const point = projection(deathValley ? [-116.9, 36.4] : geoCentroid(region))
-    if (!point) return null
-    const multiple = placed.filter((q) => q.region === p.region).length > 1
-    return { point, i, name: multiple ? p.region : p.place || p.region }
-  })
-  .filter((pin) => pin !== null)
+const shapeOf = (name?: string) =>
+  shapes.find((s) => s.properties.name === name) ??
+  (name ? countries.find((s) => s.properties.name === name) : undefined)
+
+// One pin per town. Its position comes from the lookup; until then (or on the
+// static fallback site) it sits in the middle of its state or country.
+type Pin = { key: string; name: string; region?: string; lnglat: [number, number]; photos: number[] }
+const pinsByKey = new Map<string, Pin>()
+placed.forEach((p, i) => {
+  const key = placeKey(p.place, p.region)
+  const known = coords[key]
+  const shape = shapeOf(p.region)
+  const deathValley = p.sourceTitle === 'DeathValley Sunnyday' && p.region === 'California'
+  const lnglat = known ?? (deathValley ? [-116.9, 36.4] : shape ? (geoCentroid(shape) as [number, number]) : null)
+  if (!lnglat) return
+  const pin = pinsByKey.get(key) ?? { key, name: p.place || p.region || '', region: p.region, lnglat, photos: [] }
+  pin.photos.push(i)
+  pinsByKey.set(key, pin)
+})
+const pinList = [...pinsByKey.values()]
+
+// Fit the map to every pin and the regions they are in.
+const W = 580,
+  H = 440
+const around = (lnglat: [number, number], r = 1.2) => geoCircle().center(lnglat).radius(r)()
+const regionShapes = [...new Set(pinList.map((p) => shapeOf(p.region)).filter(Boolean))]
+const projection = geoMercator()
+if (pinList.length)
+  projection.fitExtent(
+    [
+      [24, 24],
+      [W - 24, H - 24],
+    ],
+    { type: 'FeatureCollection', features: [...regionShapes, ...pinList.map((p) => ({ type: 'Feature', properties: {}, geometry: around(p.lnglat) }))] } as never,
+  )
+projection.clipExtent([
+  [-W, -H],
+  [2 * W, 2 * H],
+])
+const path = geoPath(projection).digits(2)
+const background = shapes
+  .map((s) => ({ name: s.properties.name, d: path(s) }))
+  .filter((s) => s.d && s.d.length > 0)
+const points = new Map(pinList.map((p) => [p.key, projection(p.lnglat) as [number, number]]))
+
+// The view each pin zooms to: its state or country with the other pins in it,
+// padded and shaped like the map. Small places get a sensible minimum size.
+function viewFor(pin: Pin) {
+  const shape = shapeOf(pin.region)
+  const near = pinList.filter((q) => q.region === pin.region).map((q) => points.get(q.key)!)
+  let [[x0, y0], [x1, y1]] = shape ? path.bounds(shape) : [points.get(pin.key)!, points.get(pin.key)!]
+  for (const [x, y] of near) {
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+  }
+  let w = Math.max(x1 - x0, 1) * 1.35,
+    h = Math.max(y1 - y0, 1) * 1.35
+  // At least about 1.5 degrees across, so a single town still shows its surroundings.
+  const [[a], [b]] = path.bounds(around(pin.lnglat, 0.75))
+  const min = Math.max(b - a, 4)
+  w = Math.max(w, min, h * (W / H))
+  h = w * (H / W)
+  if (w >= W * 0.8) return [0, 0, W, H]
+  const cx = (x0 + x1) / 2,
+    cy = (y0 + y1) / 2
+  return [cx - w / 2, cy - h / 2, w, h].map((v) => Math.round(v * 100) / 100)
+}
+const views = new Map(pinList.map((p) => [p.key, viewFor(p).join(' ')]))
+const first = placed[0] ? placeKey(placed[0].place, placed[0].region) : ''
+const startView = views.get(first) ?? '0 0 ' + W + ' ' + H
+const startScale = Number(startView.split(' ')[2]) / W
 ---
 
 <BaseLayout title="Places" description="Browse photographs by region." images={placed}>
@@ -53,58 +104,56 @@ const pins = placed
       <h1>Places</h1>
       <p>Explore the photographs by region.</p>
       {
-        pins.length > 0 && (
+        pinList.length > 0 && (
           <div class="map">
-            <svg viewBox="0 0 580 440" role="group" aria-label="Approximate regions">
+            <svg viewBox={startView} data-full={'0 0 ' + W + ' ' + H} role="group" aria-label="Map of places">
               {background.map((s) => (
                 <path
                   class:list={['state', { active: s.name === placed[0].region }]}
                   d={s.d}
                   data-region={s.name}
+                  vector-effect="non-scaling-stroke"
                 />
               ))}
-              {local && (
-                <>
-                  <text class="ocean" x="36" y="304">
-                    Pacific Ocean
-                  </text>
-                  <text class="state-name" x="290" y="95">
-                    NEVADA
-                  </text>
-                  <text class="state-name" x="447" y="70">
-                    UTAH
-                  </text>
-                  <text class="state-name" transform="translate(187 189) rotate(49)">
-                    CALIFORNIA
-                  </text>
-                </>
-              )}
-              {pins.map(({ point: [x, y], i, name }) => (
-                <g
-                  class:list={['pin', { selected: i === 0 }]}
-                  transform={'translate(' + x + ' ' + y + ')'}
-                  tabindex="0"
-                  role="button"
-                  aria-label={'Show ' + name}
-                  data-state={placed[i].region}
-                  data-place={i}
-                  aria-pressed={i === 0 ? 'true' : 'false'}
-                >
-                  <circle r="13" />
-                  <circle r="6" />
-                  <text x={x > 392 ? -21 : 21} y="6" text-anchor={x > 392 ? 'end' : 'start'}>
-                    {name}
-                  </text>
-                </g>
-              ))}
+              {pinList.map((pin) => {
+                const [x, y] = points.get(pin.key)!
+                return (
+                  <g
+                    class:list={['pin', { selected: pin.key === first }]}
+                    transform={'translate(' + x + ' ' + y + ') scale(' + startScale + ')'}
+                    data-x={x}
+                    data-y={y}
+                    tabindex="0"
+                    role="button"
+                    aria-label={'Show ' + pin.name}
+                    aria-pressed={pin.key === first ? 'true' : 'false'}
+                    data-key={pin.key}
+                    data-view={views.get(pin.key)}
+                    data-photos={pin.photos.join(' ')}
+                  >
+                    <title>{pin.name}</title>
+                    <circle r="13" />
+                    <circle r="6" />
+                    <text x="21" y="6">
+                      {pin.name}
+                    </text>
+                  </g>
+                )
+              })}
             </svg>
+            {Object.keys(coords).length > 0 && <p class="map-credit">Map positions © OpenStreetMap contributors</p>}
           </div>
         )
       }
       <div class="place-nav js-only" role="group" aria-label="Places">
         {
           placed.map((p, i) => (
-            <button data-place={i} aria-pressed={i === 0 ? 'true' : 'false'} data-state={p.region}>
+            <button
+              data-place={i}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              data-state={p.region}
+              data-key={placeKey(p.place, p.region)}
+            >
               {placed.filter((q) => q.place === p.place).length > 1 ? p.title : p.place || p.region}
             </button>
           ))
@@ -138,16 +187,51 @@ const pins = placed
 </BaseLayout>
 <script>
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[data-place]')]
-  const pins = [...document.querySelectorAll<SVGGElement>('g[data-place]')]
+  const pins = [...document.querySelectorAll<SVGGElement>('g[data-key]')]
   const frames = [...document.querySelectorAll('.place-preview')]
+  const svg = document.querySelector<SVGSVGElement>('.map svg')
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  const W = 580
+  let view = svg?.getAttribute('viewBox')!.split(' ').map(Number) ?? [0, 0, W, 440]
+  let frame = 0
+  // Pins and labels keep the same size on screen at every zoom level.
+  function place(v: number[]) {
+    svg!.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '))
+    const k = v[2] / W
+    for (const pin of pins)
+      pin.setAttribute('transform', 'translate(' + pin.dataset.x + ' ' + pin.dataset.y + ') scale(' + k + ')')
+  }
+  function zoomTo(target: number[]) {
+    if (!svg) return
+    cancelAnimationFrame(frame)
+    const from = view.slice()
+    if (still.matches) {
+      place((view = target))
+      return
+    }
+    const start = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 750)
+      const e = 1 - Math.pow(1 - t, 3)
+      view = from.map((f, i) => f + (target[i] - f) * e)
+      place(view)
+      if (t < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+  }
   function choose(id: string) {
-    const state = buttons[Number(id)].dataset.state
+    const button = buttons[Number(id)]
+    const { state, key } = button.dataset
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === id)))
-    pins.forEach((pin) => {
-      const active = pin.dataset.state === state
+    for (const pin of pins) {
+      const active = pin.dataset.key === key
       pin.setAttribute('aria-pressed', String(active))
       pin.classList.toggle('selected', active)
-    })
+      if (active) {
+        pin.parentNode!.appendChild(pin) // draw the chosen pin on top
+        zoomTo(pin.dataset.view!.split(' ').map(Number))
+      }
+    }
     document
       .querySelectorAll<SVGElement>('[data-region]')
       .forEach((path) => path.classList.toggle('active', path.dataset.region === state))
@@ -155,10 +239,11 @@ const pins = placed
   }
   for (const b of buttons) b.addEventListener('click', () => choose(b.dataset.place!))
   for (const pin of pins) {
-    const group = buttons.filter((b) => b.dataset.state === pin.dataset.state)
+    // A town with several photos steps through them on each click.
+    const group = pin.dataset.photos!.split(' ')
     const select = () => {
-      const index = group.findIndex((b) => b.getAttribute('aria-pressed') === 'true')
-      choose(group[(index + 1) % group.length].dataset.place!)
+      const index = group.findIndex((id) => buttons[Number(id)].getAttribute('aria-pressed') === 'true')
+      choose(group[(index + 1) % group.length])
     }
     pin.addEventListener('click', select)
     pin.addEventListener('keydown', (e) => {
