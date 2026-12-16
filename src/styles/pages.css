@@ -122,8 +122,32 @@ html.still .cover-frame {
   font-size: 0.88rem;
   color: var(--muted);
 }
+/* Contact: the Book button, then the social logos, evenly spaced on one line (wrapping on narrow phones). */
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 42px;
+  margin-top: 26px;
+}
+.contact-actions .book-button {
+  margin-top: 0;
+}
 .follow {
-  margin-top: 18px;
+  margin: 0;
+  gap: 22px;
+}
+.book-button.blue {
+  border-color: #6cb2f0;
+  background: #6cb2f0;
+  color: #0c0d0d;
+  font-weight: 500;
+}
+.book-button.blue:hover,
+.book-button.blue:focus-visible {
+  border-color: #a5d0f7;
+  background: #a5d0f7;
+  color: #0c0d0d;
 }
 .panorama {
   height: clamp(165px, 28svh, 420px);

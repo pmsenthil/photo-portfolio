@@ -22,8 +22,10 @@ const { profile, photos } = exhibition(Astro.locals)
         <span role="status"></span>
       </div>
       <p class="area"><Icon name="pin" size={20} /> {serviceArea.long}</p>
-      <a class="book-button" href="/book/">Book a session</a>
-      <Social profile={profile} size={24} class="follow" />
+      <div class="contact-actions">
+        <a class="book-button blue" href="/book/">Book a session</a>
+        <Social profile={profile} size={26} class="follow" />
+      </div>
     </div>
     {
       photos.length > 0 && (
