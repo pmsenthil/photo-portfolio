@@ -5,6 +5,7 @@ import editor from '../.online/editor.json'
 import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
 import { Bookings, today } from './booking.mjs'
+import { Visits } from './visits.mjs'
 import { Geocoder } from './geocode.mjs'
 
 const safe = {
@@ -73,6 +74,7 @@ export class Portfolio extends DurableObject {
     this.access = new Access(this.sql, env)
     this.bookings = new Bookings(this.sql)
     this.geocoder = new Geocoder(this.sql, env)
+    this.visits = new Visits(this.sql)
     this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
     this.sql.exec(
       'CREATE TABLE IF NOT EXISTS photos (id TEXT, width INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(id,width))',
@@ -122,7 +124,7 @@ export class Portfolio extends DurableObject {
     if (request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin || request.headers.get('X-Studio') !== '1')
         reject('Open Studio from the portfolio website.', 403)
-    } else if (request.method !== 'GET' || !['library', 'bookings'].includes(action)) return missing()
+    } else if (request.method !== 'GET' || !['library', 'bookings', 'visitors'].includes(action)) return missing()
     if (action === 'login') {
       const sessionCookie = await this.access.login(request, url, await body(request, 1024))
       return json(this.state(), 200, { 'Set-Cookie': sessionCookie })
@@ -134,6 +136,7 @@ export class Portfolio extends DurableObject {
     if (action === 'library') return json(this.state())
     // Bookings are separate from the photo draft and take effect immediately.
     if (action === 'bookings') return json(this.bookings.overview())
+    if (action === 'visitors') return json(this.visits.overview(url.searchParams.get('days')))
     if (action === 'booking') return json(this.bookings.change(await body(request)))
     let data, upload, ref
     if (action === 'upload') {
@@ -298,6 +301,14 @@ export class Portfolio extends DurableObject {
       'Content-Type': 'text/html; charset=utf-8',
     }
     const response = new Response(request.method === 'HEAD' ? null : html, { headers })
+    if (!draft && this.visits.countable(request))
+      // Count the visit after answering, never slowing or breaking the page; your own visits while signed in to Studio are left out.
+      this.ctx.waitUntil(
+        (async () => {
+          if (await this.access.session(request, url)) return
+          await this.visits.record(request, path)
+        })().catch(() => {}),
+      )
     if (!draft || request.method === 'HEAD') return response
     return new HTMLRewriter().on('a[href]', linkPreview).transform(response)
   }
@@ -346,6 +357,13 @@ export default {
         return Response.redirect(url.href, 308)
       }
       return env.ASSETS.fetch(request)
+    }
+    if (!studio && !media && !booking) {
+      // Visitor country for Studio's statistics (Cloudflare knows it; nothing else is passed on).
+      const headers = new Headers(request.headers)
+      headers.delete('X-PM-Country')
+      if (request.cf?.country) headers.set('X-PM-Country', String(request.cf.country))
+      request = new Request(request, { headers })
     }
     try {
       const result = await env.PORTFOLIO.getByName('exhibition').fetch(request)

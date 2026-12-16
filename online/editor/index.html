@@ -76,6 +76,7 @@
             <em>Studio</em>
           </h1>
           <div class="group">
+            <button class="text" id="open-visitors">Visitors</button>
             <button class="text" id="open-bookings">
               Bookings <span id="booking-badge" class="badge" hidden></span>
             </button>
@@ -297,6 +298,27 @@
           <small id="last-album" hidden>Create another album before deleting your last one.</small>
         </div>
       </form>
+    </dialog>
+    <dialog id="visitors" class="bookings visitors" aria-labelledby="visitors-title">
+      <div class="dialog-head bookings-head">
+        <h2 id="visitors-title">Visitors</h2>
+        <button type="button" class="text" id="close-visitors">Close</button>
+      </div>
+      <p class="booking-live">
+        Only you can see these numbers. Visits are counted privately on your own website, with no cookies and
+        no outside tracking. Search-engine robots and your own visits while signed in to Studio are left out.
+      </p>
+      <div class="tabs" role="tablist" id="visit-span">
+        <button role="tab" data-days="7" aria-selected="false">Last 7 days</button>
+        <button role="tab" data-days="30" aria-selected="true">Last 30 days</button>
+        <button role="tab" data-days="90" aria-selected="false">Last 90 days</button>
+        <button role="tab" data-days="365" aria-selected="false">Last year</button>
+      </div>
+      <div class="visit-totals" id="visit-totals"></div>
+      <h3 class="visit-heading">Visitors each day</h3>
+      <div class="visit-chart" id="visit-chart" role="img"></div>
+      <div class="visit-lists" id="visit-lists"></div>
+      <p class="booking-tip" id="visit-since"></p>
     </dialog>
     <dialog id="bookings" class="bookings" aria-labelledby="bookings-title">
       <div class="dialog-head bookings-head">

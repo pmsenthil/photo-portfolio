@@ -29,6 +29,8 @@ Standing instructions for any Claude session working on this repository. Read th
 
 | Bookings | `online/booking.mjs` (class `Bookings`), public API `/book/api/availability?month=YYYY-MM` (GET) and `/book/api/request` (POST, same-origin JSON); Studio API `GET /studio/api/bookings`, `POST /studio/api/booking` with `kind` = `settings` / `event` / `remove-event` / `decide` / `delete`; page `src/pages/book.astro` + `src/scripts/book.js`; Studio UI is the Bookings dialog in `online/editor/` | Tables `booking_settings`, `bookings`, `busy` in the same Durable Object, created with `CREATE TABLE IF NOT EXISTS` (additive, no Wrangler migration needed). Later columns (`bookings.guests/heard/contact`, `busy.until`) are added in the constructor via `PRAGMA table_info` + `ALTER TABLE ADD COLUMN`, safe to repeat. Statuses: pending, confirmed, declined, cancelled, expired (pending older than `settings.expireDays`, set lazily by `expire()`). Reference = `PM-` + first 6 hex of the id (`reference()`). Times are Connecticut local: date string + minutes after midnight. Pending and confirmed bookings and `busy` events block the calendar, plus the travel buffer. Bookings bypass the photo draft and publish flow and are live immediately. `/book/*` is listed in `run_worker_first` in `wrangler.jsonc`. |
 
+Visitor statistics: `online/visits.mjs` (class `Visits`), Studio API `GET /studio/api/visitors?days=7|30|90|365`, Studio UI is the Visitors dialog in `online/editor/`. Tables `visit_days` (daily views + visitors), `visit_counts` (day, kind = page/country/referrer/device, name, n), `visit_seen` and `visit_salt` (today only). Counted in `page()` after responding (`ctx.waitUntil`) for live pages only: GET, not bots/link previews/prefetch, not when the request carries a Studio session. A visitor = SHA-256 of a random daily salt + IP + user agent; salt and hashes are deleted the next day, so no IP is stored and visitors can't be linked across days. Country comes from `request.cf.country`, passed by the outer Worker as `X-PM-Country` (incoming header stripped). Totals older than 400 days are pruned. No cookies, so no consent banner needed. Pages served from the static fallback (before the first publication) aren't counted.
+
 Hosting is Cloudflare **Workers Builds**, which watches `main`. A push to `main` runs `npm run build && npm run build:online` and deploys to production automatically. Older notes that say "Cloudflare Pages" are out of date.
 
 ## Production data rules (most important)
@@ -81,7 +83,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 41 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
+npm test             # 44 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -125,3 +127,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-15 (Claude): Places layout: map on the left, gallery of placed photos on the right. Choosing a photo shows its place on the map. On phones the map stays at the top.
 - 2026-12-15 (Claude): Places reads places typed any way ("Salem" + "Tamil Nadu, India", "Oslo, Norway", "CT", "USA"), retries earlier misses, and zooms to a country's mainland. Studio label now "State and country for the map".
 - 2026-12-15 (Claude): Homepage intro (logo, name, tagline) now holds about 3.2 s and lifts away by about 4 s (was about 1 s / 2 s): `shutter` delay in `global.css`, `premiere` removal at 4.2 s in `public/start.js`; hero photo reveal and caption wait for it. Skip intro, Escape and reduced motion unchanged; still shown once per browser session.
+- 2026-12-15 (Claude): Private visitor statistics in Studio (Visitors dialog): daily visitors and page views, top pages, sources, countries and devices; no cookies, no IPs stored, bots and the signed-in owner excluded.

@@ -1383,6 +1383,92 @@ async function openBookings() {
   }
 }
 byId('open-bookings').onclick = openBookings
+
+// Visitors: private statistics counted by the website itself (online/visits.mjs).
+const dialogVisitors = byId('visitors')
+let visitDays = 30
+const countryName = (() => {
+  try {
+    const names = new Intl.DisplayNames(['en'], { type: 'region' })
+    return (code) => (code === 'Unknown' ? 'Unknown' : names.of(code) || code)
+  } catch {
+    return (code) => code
+  }
+})()
+function pageName(path) {
+  const fixed = { '/': 'Home', '/gallery/': 'Collections', '/places/': 'Places', '/about/': 'About', '/contact/': 'Contact', '/book/': 'Book' }
+  if (fixed[path]) return fixed[path]
+  const album = state?.library?.albums.find((a) => a.url === path)
+  return album ? album.title + ' (album)' : path
+}
+const number = (n) => Number(n || 0).toLocaleString('en-US')
+const shortDay = (day) =>
+  new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+function renderVisitors(v) {
+  const totals = byId('visit-totals')
+  totals.replaceChildren()
+  const spanLabel = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', 365: 'Last year' }[v.days]
+  for (const [label, t] of [['Today', v.today], ['Yesterday', v.yesterday], [spanLabel, v.period], ['All time', v.allTime]]) {
+    const card = element('div', '', 'visit-card')
+    card.append(element('span', label, 'label'), element('strong', number(t.visitors)), element('small', number(t.views) + ' page views'))
+    totals.append(card)
+  }
+  const chart = byId('visit-chart')
+  chart.replaceChildren()
+  const max = Math.max(1, ...v.series.map((d) => d.visitors))
+  chart.style.setProperty('--bars', v.series.length)
+  chart.setAttribute('aria-label', 'Visitors each day, ' + spanLabel.toLowerCase())
+  for (const d of v.series) {
+    const bar = element('i')
+    bar.style.setProperty('--h', d.visitors / max)
+    bar.title = shortDay(d.day) + ': ' + number(d.visitors) + ' visitors, ' + number(d.views) + ' page views'
+    chart.append(bar)
+  }
+  const axis = element('div', '', 'visit-axis')
+  axis.append(element('span', shortDay(v.series[0].day)), element('span', 'Today'))
+  chart.append(axis)
+  const lists = byId('visit-lists')
+  lists.replaceChildren()
+  const groups = [
+    ['Most viewed pages', v.top.page, pageName, 'views'],
+    ['Where visitors came from', v.top.referrer, (n) => n, 'visits'],
+    ['Countries', v.top.country, countryName, 'visitors'],
+    ['Devices', v.top.device, (n) => n, 'visitors'],
+  ]
+  for (const [title, rows, name, unit] of groups) {
+    const box = element('section', '', 'visit-list')
+    box.append(element('h3', title, 'visit-heading'))
+    if (!rows.length) box.append(element('p', 'Nothing yet.', 'booking-tip'))
+    const most = Math.max(1, ...rows.map((r) => r.n))
+    for (const r of rows) {
+      const row = element('div', '', 'visit-row')
+      row.style.setProperty('--w', r.n / most)
+      row.title = number(r.n) + ' ' + unit
+      row.append(element('span', name(r.name)), element('b', number(r.n)))
+      box.append(row)
+    }
+    lists.append(box)
+  }
+  byId('visit-since').textContent = v.since
+    ? 'Counting began ' + new Date(v.since + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + '. Daily totals are kept for about 13 months. A visitor is counted once per day.'
+    : 'Counting has just started. Numbers appear after the first visits.'
+}
+async function openVisitors() {
+  try {
+    renderVisitors(await request('visitors?days=' + visitDays))
+    if (!dialogVisitors.open) dialogVisitors.showModal()
+  } catch (err) {
+    note(err.message)
+  }
+}
+byId('open-visitors').onclick = openVisitors
+byId('close-visitors').onclick = () => dialogVisitors.close()
+for (const tab of byId('visit-span').querySelectorAll('button'))
+  tab.onclick = () => {
+    visitDays = Number(tab.dataset.days)
+    for (const t of byId('visit-span').querySelectorAll('button')) t.setAttribute('aria-selected', String(t === tab))
+    openVisitors()
+  }
 byId('close-bookings').onclick = () => dialogBookings.close()
 const eventForm = byId('event-form')
 eventForm.elements.allDay.onchange = () => {

@@ -96,3 +96,16 @@ In Studio, choose **Bookings** at the top. A number next to it shows how many ne
 - **Hours:** your usual hours for each day of the week, the notice you need, how far ahead people can book, the shortest and longest booking, travel time kept free between bookings, and the list of event types. Untick **Accept booking requests online** to pause booking.
 
 Booking changes take effect right away. They don't use the photo draft or the Publish button. Times are Connecticut time.
+
+## Visitors
+
+In Studio, choose **Visitors** (next to Bookings) to see how many people visit your website. You'll see today, yesterday, the last 7, 30 or 90 days or the last year, and all time, plus:
+
+- a bar chart of visitors each day
+- the most viewed pages and albums
+- where visitors came from (Google, Instagram, Facebook, other websites, or direct)
+- countries
+- devices (phone, tablet or computer)
+
+Only you can see these numbers. The website counts visits itself, with no cookies and no outside tracking service, and it doesn't keep anyone's IP address. A person is counted once per day. Search-engine robots, link previews and your own visits while signed in to Studio are left out. Daily totals are kept for about 13 months.
+
