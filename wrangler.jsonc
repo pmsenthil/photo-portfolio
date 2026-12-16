@@ -19,6 +19,7 @@
       "/studio",
       "/studio/*",
       "/media/*",
+      "/sitemap.xml",
     ],
   },
   "main": "./online/worker.mjs",

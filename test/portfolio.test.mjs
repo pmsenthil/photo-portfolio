@@ -45,7 +45,7 @@ test('HTML links, IDs, controls and scripts resolve within the static build', as
       if (anchor) assert.ok((await readFile(name, 'utf8')).includes('id="' + anchor + '"'))
     }
     assert.equal(
-      /<script(?![^>]*src=)[^>]*>/.test(html),
+      /<script(?![^>]*src=)(?![^>]*type="application\/ld\+json")[^>]*>/.test(html), // search-engine data blocks never run
       false,
       'Inline script conflicts with the existing policy',
     )

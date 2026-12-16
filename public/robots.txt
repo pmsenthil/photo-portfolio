@@ -1,7 +1,10 @@
+# PMSenthil Photography: search engines are welcome.
 User-agent: *
 Allow: /
+Disallow: /studio/
+Disallow: /book/api/
 
-# Ask AI training crawlers not to collect your photos
+# Ask AI training crawlers not to collect your photos (this does not affect search results)
 User-agent: GPTBot
 Disallow: /
 
@@ -10,3 +13,5 @@ Disallow: /
 
 User-agent: Google-Extended
 Disallow: /
+
+Sitemap: https://pmsenthilphotography.com/sitemap.xml

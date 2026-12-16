@@ -5,7 +5,8 @@ import Header from '../components/Header.astro'
 import Icon from '../components/Icon.astro'
 import Controls from '../components/Controls.astro'
 import '../styles/global.css'
-const { profile, photos } = exhibition(Astro.locals)
+import { serviceArea } from '../site.config'
+const { profile, photos, albums } = exhibition(Astro.locals)
 interface Props {
   title?: string
   description?: string
@@ -13,15 +14,52 @@ interface Props {
   images?: typeof photos
   cover?: { src: string }
 }
-const {
-  title,
-  description = profile.tagline,
-  home = false,
-  images = photos,
-  cover = photos[0],
-} = Astro.props
-const fullTitle = title ? title + ' · ' + profile.brand : profile.brand
+const { title, description: given, home = false, images = photos, cover = photos[0] } = Astro.props
+// Search engines show the brand with spaces ("PMSenthil Photography"), however it is typed in Studio.
+const brand = String(profile.brand || profile.name || '').replace(/_+/g, ' ').trim()
+const kinds = albums
+  .slice(0, 6)
+  .map((a) => a.title.toLowerCase())
+  .join(', ')
+const siteDescription =
+  brand + ' by ' + (profile.wordmark || profile.name) + ': ' + kinds + ' photography. ' + serviceArea.long
+// Every page gets a description: the one given, or one made from the page title, or the site's own.
+const description =
+  given?.trim() ||
+  (title ? title + ' photography by ' + (profile.wordmark || profile.name) + '. ' + serviceArea.short + '.' : siteDescription)
+const fullTitle = title ? title + ' · ' + brand : brand + ' · ' + profile.tagline
 const route = Astro.url.pathname
+const site = Astro.site ?? new URL('https://pmsenthilphotography.com')
+const pageUrl = new URL(route, site).href
+const image = cover ? new URL(cover.src, site).href : undefined
+const links = profile as { facebook?: string; instagram?: string; youtube?: string }
+const sameAs = [links.facebook, links.instagram, links.youtube].filter(Boolean)
+// Business details that search engines read (shown in Google's business and image results).
+const structured = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': site.href + '#website', url: site.href, name: brand, inLanguage: 'en-US' },
+    {
+      '@type': 'LocalBusiness',
+      '@id': site.href + '#business',
+      name: brand,
+      alternateName: [profile.wordmark, profile.name].filter(Boolean),
+      description: siteDescription,
+      url: site.href,
+      email: profile.email,
+      image,
+      logo: new URL('/brand/watermark.png', site).href,
+      founder: { '@type': 'Person', name: profile.name },
+      address: { '@type': 'PostalAddress', addressRegion: 'CT', addressCountry: 'US' },
+      areaServed: ['Connecticut', 'New York', 'New Jersey', 'Massachusetts', 'Rhode Island'].map((name) => ({
+        '@type': 'State',
+        name,
+      })),
+      knowsAbout: albums.map((a) => a.title + ' photography'),
+      ...(sameAs.length && { sameAs }),
+    },
+  ],
+}
 ---
 
 <!doctype html>
@@ -32,10 +70,18 @@ const route = Astro.url.pathname
     <meta name="theme-color" content="#0d0e0e" />
     <meta name="description" content={description} />
     <meta name="author" content={profile.name} />
-    <link rel="canonical" href={new URL(route, Astro.site)} />
+    <link rel="canonical" href={pageUrl} />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={brand} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content={pageUrl} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    {cover && <meta property="og:image" content={new URL(cover.src, Astro.site)} />}
+    {image && <meta property="og:image" content={image} />}
+    {image && cover && 'alt' in cover && cover.alt && <meta property="og:image:alt" content={String(cover.alt)} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" set:html={JSON.stringify(structured).replace(/</g, '\\u003c')} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{fullTitle}</title>
     <link

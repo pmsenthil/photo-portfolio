@@ -1,0 +1,4 @@
+Contact: mailto:pmsenthil@gmail.com
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: en
+Canonical: https://pmsenthilphotography.com/.well-known/security.txt

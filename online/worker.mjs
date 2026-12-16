@@ -10,13 +10,14 @@ import { Geocoder } from './geocode.mjs'
 
 const safe = {
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; upgrade-insecure-requests",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()',
+  'X-Permitted-Cross-Domain-Policies': 'none',
 }
 const privateHeaders = {
   ...safe,
@@ -31,6 +32,10 @@ const api = '/studio/api/',
   bookApi = '/book/api/'
 const routePattern = /^\/(?:about\/|contact\/|places\/|book\/|gallery\/(?:[a-z0-9-]+\/)?)?$/
 const isPage = (path) => routePattern.test(path)
+// IndexNow lets Bing (and Yahoo, DuckDuckGo, Yandex and others that use it) know right away when pages change.
+// The key is public by design; the same text is served at /<key>.txt from public/.
+const INDEXNOW_KEY = 'e7824e0b08d066e0a5485d25620b2968'
+const xml = (v) => String(v).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
 const pages = (library) => [
   '/',
   '/gallery/',
@@ -229,9 +234,46 @@ export class Portfolio extends DurableObject {
         this.sql.exec("DELETE FROM snapshots WHERE name='draft'")
       })
       this.rendered.clear()
+      if (url.origin === prod)
+        this.ctx.waitUntil(
+          fetch('https://api.indexnow.org/indexnow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            body: JSON.stringify({
+              host: url.hostname,
+              key: INDEXNOW_KEY,
+              keyLocation: prod + '/' + INDEXNOW_KEY + '.txt',
+              urlList: [...pages(visible), '/sitemap.xml'].map((p) => prod + p),
+            }),
+          }).catch(() => {}),
+        )
       return json(this.state())
     }
     return missing()
+  }
+  // The list of pages and photographs for search engines, always matching what is published.
+  sitemap(url) {
+    const live = this.read('live') || getSeed()
+    const library = visibleLibrary(live.library)
+    const lastmod = (live.publishedAt || '').slice(0, 10)
+    const origin = url.origin === prod || isLocal(url) ? url.origin : prod
+    const entries = pages(library).map((path) => {
+      const album = library.albums.find((a) => a.url === path)
+      const photos = album ? album.photos : path === '/' ? library.albums.map((a) => a.photos[0]).filter(Boolean) : []
+      return (
+        '<url><loc>' + xml(origin + path) + '</loc>' + (lastmod ? '<lastmod>' + lastmod + '</lastmod>' : '') +
+        photos
+          .map((p) => '<image:image><image:loc>' + xml(new URL(p.src, origin).href) + '</image:loc></image:image>')
+          .join('') +
+        '</url>'
+      )
+    })
+    const body =
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+      entries.join('\n') + '\n</urlset>\n'
+    return new Response(body, {
+      headers: { ...safe, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    })
   }
   // Public booking calendar and request form.
   async book(request, url) {
@@ -318,6 +360,7 @@ export class Portfolio extends DurableObject {
       if (url.pathname.startsWith(api)) return await this.manage(request, url)
       if (url.pathname.startsWith(bookApi)) return await this.book(request, url)
       if (url.pathname.startsWith('/media/')) return await this.media(request, url)
+      if (url.pathname === '/sitemap.xml') return this.sitemap(url)
       return await this.page(request, url, url.pathname.startsWith(preview))
     } catch (error) {
       if (error?.reportable) return json({ error: error.message }, error.status)
@@ -350,6 +393,13 @@ export default {
           },
         })
       if (!path.startsWith(api) && !path.startsWith(preview)) return missing()
+    }
+    if (path === '/sitemap.xml') {
+      try {
+        return await env.PORTFOLIO.getByName('exhibition').fetch(request)
+      } catch {
+        return env.ASSETS.fetch(request)
+      }
     }
     if (!studio && !media && !booking && !isPage(path)) {
       if (path !== '/' && !path.endsWith('/') && isPage(path + '/')) {

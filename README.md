@@ -109,3 +109,7 @@ In Studio, choose **Visitors** (next to Bookings) to see how many people visit y
 
 Only you can see these numbers. The website counts visits itself, with no cookies and no outside tracking service, and it doesn't keep anyone's IP address. A person is counted once per day. Search-engine robots, link previews and your own visits while signed in to Studio are left out. Daily totals are kept for about 13 months.
 
+## Search engines
+
+The website tells search engines about every page and photo automatically. Each time you publish in Studio, Bing (which also powers Yahoo and DuckDuckGo) is told about the changes right away. Google finds pages through the sitemap, and it's fastest once the site is added to Google Search Console, which needs your Google sign-in. Album descriptions you write in Studio become the text Google shows under each album, so a short, specific description (for example "Wedding photography in Connecticut and New York") helps.
+
