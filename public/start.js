@@ -11,6 +11,6 @@ try {
   ) {
     root.classList.add('premiere')
     sessionStorage.setItem('pm-intro', 'seen')
-    setTimeout(() => root.classList.remove('premiere'), 2100)
+    setTimeout(() => root.classList.remove('premiere'), 4200)
   }
 } catch {}

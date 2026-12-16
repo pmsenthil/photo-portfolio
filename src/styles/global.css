@@ -554,7 +554,8 @@ a.eyebrow:hover:before {
   z-index: 30;
   display: grid;
   place-items: center;
-  animation: shutter 0.85s 1.05s var(--ease) both;
+  /* Holds about 3.2 s, then lifts away; gone by about 4 s (start.js removes it at 4.2 s). */
+  animation: shutter 0.85s 3.2s var(--ease) both;
 }
 .intro-title {
   display: grid;
@@ -592,10 +593,10 @@ a.eyebrow:hover:before {
   font-size: 0.9rem;
 }
 .premiere .hero-frame.is-current img {
-  animation: reveal 2.4s ease-out both;
+  animation: reveal 2.4s 3.1s ease-out both;
 }
 .premiere .hero-caption > div {
-  animation-delay: 1s;
+  animation-delay: 3.3s;
   animation-fill-mode: both;
 }
 @keyframes turn {
