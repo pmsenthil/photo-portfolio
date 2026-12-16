@@ -106,6 +106,19 @@ function viewFor(pin: Pin) {
   return [cx - w / 2, cy - h / 2, w, h].map((v) => Math.round(v * 100) / 100)
 }
 const views = new Map(pinList.map((p) => [p.key, viewFor(p).join(' ')]))
+// The furthest the map zooms out: the whole world (without Antarctica), shaped like the map.
+const worldView = (() => {
+  const land = { type: 'FeatureCollection', features: countries.filter((c) => c.properties.name !== 'Antarctica') }
+  let [[x0, y0], [x1, y1]] = path.bounds(land as never)
+  ;[x0, y0, x1, y1] = [Math.max(x0, -W), Math.max(y0, -H), Math.min(x1, 2 * W), Math.min(y1, 2 * H)]
+  let w = Math.max(x1 - x0, W),
+    h = Math.max(y1 - y0, H)
+  if (w / h > W / H) h = w * (H / W)
+  else w = h * (W / H)
+  const cx = (x0 + x1) / 2,
+    cy = (y0 + y1) / 2
+  return [cx - w / 2, cy - h / 2, w, h].map((v) => Math.round(v * 100) / 100).join(' ')
+})()
 const first = placed[0] ? placeKey(placed[0].place, placed[0].region) : ''
 const startView = views.get(first) ?? '0 0 ' + W + ' ' + H
 const startScale = Number(startView.split(' ')[2]) / W
@@ -119,7 +132,7 @@ const startScale = Number(startView.split(' ')[2]) / W
       {
         pinList.length > 0 && (
           <div class="map">
-            <svg viewBox={startView} data-full={'0 0 ' + W + ' ' + H} role="group" aria-label="Map of places">
+            <svg viewBox={startView} data-full={'0 0 ' + W + ' ' + H} data-world={worldView} role="group" aria-label="Map of places">
               {background.map((s) => (
                 <path
                   class:list={['state', { active: s.name === regionOf(placed[0]) }]}
@@ -154,6 +167,14 @@ const startScale = Number(startView.split(' ')[2]) / W
                 )
               })}
             </svg>
+            <div class="map-zoom" role="group" aria-label="Map zoom">
+              <button type="button" data-zoom="in" aria-label="Zoom in to the place" title="Zoom in">
+                <span aria-hidden="true">+</span>
+              </button>
+              <button type="button" data-zoom="out" aria-label="Zoom out to see where it is" title="Zoom out">
+                <span aria-hidden="true">−</span>
+              </button>
+            </div>
             {Object.keys(coords).length > 0 && <p class="map-credit">Map positions © OpenStreetMap contributors</p>}
           </div>
         )
@@ -206,9 +227,43 @@ const startScale = Number(startView.split(' ')[2]) / W
   const frames = [...document.querySelectorAll('.place-detail')]
   const svg = document.querySelector<SVGSVGElement>('.map svg')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const W = 580
-  let view = svg?.getAttribute('viewBox')!.split(' ').map(Number) ?? [0, 0, W, 440]
+  const W = 580,
+    H = 440
+  const nums = (v?: string | null) => (v ?? '').split(' ').map(Number)
+  let view = svg ? nums(svg.getAttribute('viewBox')) : [0, 0, W, H]
+  let goal = view.slice()
   let frame = 0
+  const world = svg ? nums(svg.dataset.world) : [0, 0, W, H]
+  const zoomIn = document.querySelector<HTMLButtonElement>('[data-zoom="in"]')
+  const zoomOut = document.querySelector<HTMLButtonElement>('[data-zoom="out"]')
+  const chosenPin = () => pins.find((p) => p.classList.contains('selected')) ?? pins[0]
+  // The zoom buttons: out in steps until the whole world shows, in again back to the place.
+  function controls() {
+    const pin = chosenPin()
+    if (zoomIn) zoomIn.disabled = !pin || goal[2] <= nums(pin.dataset.view)[2] * 1.02
+    if (zoomOut) zoomOut.disabled = goal[2] >= world[2] * 0.98
+  }
+  function around(width: number) {
+    const pin = chosenPin()
+    const cx = pin ? Number(pin.dataset.x) : goal[0] + goal[2] / 2,
+      cy = pin ? Number(pin.dataset.y) : goal[1] + goal[3] / 2
+    const h = width * (H / W)
+    // Keep the view on the map: no empty space past the edges of the world.
+    const x = Math.min(Math.max(cx - width / 2, world[0]), world[0] + world[2] - width)
+    const y = Math.min(Math.max(cy - h / 2, world[1]), world[1] + world[3] - h)
+    return [x, y, width, h]
+  }
+  zoomOut?.addEventListener('click', () => {
+    const width = goal[2] * 3
+    zoomTo(width >= world[2] * 0.9 ? world.slice() : around(width))
+  })
+  zoomIn?.addEventListener('click', () => {
+    const pin = chosenPin()
+    if (!pin) return
+    const place = nums(pin.dataset.view)
+    const width = goal[2] / 3
+    zoomTo(width <= place[2] * 1.1 ? place : around(width))
+  })
   // Pins and labels keep the same size on screen at every zoom level.
   function place(v: number[]) {
     svg!.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '))
@@ -218,6 +273,8 @@ const startScale = Number(startView.split(' ')[2]) / W
   }
   function zoomTo(target: number[]) {
     if (!svg) return
+    goal = target.slice()
+    controls()
     cancelAnimationFrame(frame)
     const from = view.slice()
     if (still.matches) {
@@ -264,6 +321,7 @@ const startScale = Number(startView.split(' ')[2]) / W
       e.preventDefault()
       choose(b.dataset.place!)
     })
+  controls()
   if (buttons[0]) {
     const key = buttons[0].dataset.key
     buttons.forEach((b, i) => b.classList.toggle('same-place', i > 0 && b.dataset.key === key))

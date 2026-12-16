@@ -97,6 +97,8 @@ In Studio, choose **Bookings** at the top. A number next to it shows how many ne
 
 Booking changes take effect right away. They don't use the photo draft or the Publish button. Times are Connecticut time.
 
+On the Places map, after choosing a photo, use the **−** button (top right of the map) to zoom out step by step until you see the whole world, and **+** to zoom back in to the place.
+
 ## Visitors
 
 In Studio, choose **Visitors** (next to Bookings) to see how many people visit your website. You'll see today, yesterday, the last 7, 30 or 90 days or the last year, and all time, plus:
