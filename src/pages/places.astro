@@ -145,50 +145,52 @@ const startScale = Number(startView.split(' ')[2]) / W
           </div>
         )
       }
-      <div class="place-nav js-only" role="group" aria-label="Places">
+      <div aria-live="polite" class="place-frames">
         {
           placed.map((p, i) => (
-            <button
-              data-place={i}
-              aria-pressed={i === 0 ? 'true' : 'false'}
-              data-state={p.region}
-              data-key={placeKey(p.place, p.region)}
-            >
-              {placed.filter((q) => q.place === p.place).length > 1 ? p.title : p.place || p.region}
-            </button>
+            <div class:list={['place-detail', { current: i === 0 }]}>
+              <p class="place-name">{[p.place, p.region].filter((v, j, all) => v && all.indexOf(v) === j).join(', ')}</p>
+              <p class="place-photo">
+                <span>{p.title}</span> ·{' '}
+                <a class="under" href={p.link}>
+                  {p.album}
+                </a>
+              </p>
+              <a class="under view" href={p.full} data-open={p.id}>
+                View full screen
+              </a>
+            </div>
           ))
         }
       </div>
     </div>
-    <div aria-live="polite" class="place-frames">
-      {
-        placed.map((p, i) => (
-          <div class:list={['place-preview', { current: i === 0 }]}>
-            <figure>
-              <a href={p.full} data-open={p.id} aria-label={'View ' + p.title}>
-                <Print photo={p} priority={i === 0} sizes="(max-width: 850px) 90vw, 50vw" />
-              </a>
-              <figcaption>
-                <>
-                  <a href={p.full} data-open={p.id}>
-                    {p.title}
-                  </a>
-                  <a class="under" href={p.link}>
-                    {p.album}
-                  </a>
-                </>
-              </figcaption>
-            </figure>
-          </div>
-        ))
-      }
-    </div>
+    <section class="place-gallery" aria-label="Photographs with a place">
+      <p class="place-hint">Choose a photograph to see where it was taken.</p>
+      <div class="place-grid">
+        {
+          placed.map((p, i) => (
+            <a
+              href={p.full}
+              class:list={['place-thumb', { current: i === 0 }]}
+              data-place={i}
+              data-state={p.region}
+              data-key={placeKey(p.place, p.region)}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              aria-label={p.title + ', ' + (p.place || p.region)}
+            >
+              <Print photo={p} priority={i < 6} sizes="(max-width: 850px) 30vw, 14vw" decorative />
+              <span>{p.place || p.region}</span>
+            </a>
+          ))
+        }
+      </div>
+    </section>
   </article>
 </BaseLayout>
 <script>
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[data-place]')]
+  const buttons = [...document.querySelectorAll<HTMLAnchorElement>('a[data-place]')]
   const pins = [...document.querySelectorAll<SVGGElement>('g[data-key]')]
-  const frames = [...document.querySelectorAll('.place-preview')]
+  const frames = [...document.querySelectorAll('.place-detail')]
   const svg = document.querySelector<SVGSVGElement>('.map svg')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const W = 580
@@ -222,7 +224,13 @@ const startScale = Number(startView.split(' ')[2]) / W
   function choose(id: string) {
     const button = buttons[Number(id)]
     const { state, key } = button.dataset
-    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.place === id)))
+    buttons.forEach((b) => {
+      const on = b.dataset.place === id
+      b.setAttribute('aria-pressed', String(on))
+      b.classList.toggle('current', on)
+      b.classList.toggle('same-place', !on && b.dataset.key === key)
+    })
+    button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still.matches ? 'auto' : 'smooth' })
     for (const pin of pins) {
       const active = pin.dataset.key === key
       pin.setAttribute('aria-pressed', String(active))
@@ -237,7 +245,16 @@ const startScale = Number(startView.split(' ')[2]) / W
       .forEach((path) => path.classList.toggle('active', path.dataset.region === state))
     frames.forEach((f, i) => f.classList.toggle('current', String(i) === id))
   }
-  for (const b of buttons) b.addEventListener('click', () => choose(b.dataset.place!))
+  // Choosing a photograph shows its place; "View full screen" opens it.
+  for (const b of buttons)
+    b.addEventListener('click', (e) => {
+      e.preventDefault()
+      choose(b.dataset.place!)
+    })
+  if (buttons[0]) {
+    const key = buttons[0].dataset.key
+    buttons.forEach((b, i) => b.classList.toggle('same-place', i > 0 && b.dataset.key === key))
+  }
   for (const pin of pins) {
     // A town with several photos steps through them on each click.
     const group = pin.dataset.photos!.split(' ')
