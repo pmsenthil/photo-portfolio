@@ -25,7 +25,7 @@ test('All original pages and generated collections are reachable', async () => {
   ]
   for (const url of urls) {
     const html = await readFile(path.join('dist', url, 'index.html'), 'utf8')
-    assert.ok(html.includes(profile.brand))
+    assert.ok(html.includes(profile.brand.replace(/_+/g, ' '))) // shown with spaces
     assert.ok(html.includes('© ' + new Date().getFullYear() + ' ' + profile.name + '.'))
     assert.ok(html.includes('mailto:' + profile.email))
     assert.equal(html.match(/<h1[ >]/g).length, 1)

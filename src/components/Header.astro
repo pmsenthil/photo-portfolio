@@ -16,8 +16,8 @@ const current = (link: string) =>
 ---
 
 <header class="masthead" data-header>
-  <a class="brand" href="/" aria-label={profile.brand + ' home'}>
-    <Icon name="aperture" size={44} /><span>{profile.wordmark}<small>Photography</small></span>
+  <a class="brand" href="/" aria-label={String(profile.brand).replace(/_+/g, ' ') + ' home'}>
+    <Icon name="aperture" size={44} /><span>{profile.wordmark}{' '}<small>Photography</small></span>
   </a>
   <nav class="primary" aria-label="Main">
     {

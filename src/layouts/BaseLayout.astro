@@ -26,7 +26,7 @@ const siteDescription =
 // Every page gets a description: the one given, or one made from the page title, or the site's own.
 const description =
   given?.trim() ||
-  (title ? title + ' photography by ' + (profile.wordmark || profile.name) + '. ' + serviceArea.short + '.' : siteDescription)
+  (title ? title + ' by ' + brand + '. ' + serviceArea.short + '.' : siteDescription)
 const fullTitle = title ? title + ' · ' + brand : brand + ' · ' + profile.tagline
 const route = Astro.url.pathname
 const site = Astro.site ?? new URL('https://pmsenthilphotography.com')
