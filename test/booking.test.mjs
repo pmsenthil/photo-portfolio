@@ -188,3 +188,22 @@ test('Booking data saved before this update keeps working', () => {
   assert.ok(!days['2026-06-06'].some(([t]) => t === 600))
   new Bookings(sql) // running the upgrade twice is harmless
 })
+
+test('Automatic emails: on by default, can be turned off, and their outcome is recorded', () => {
+  const b = fresh()
+  assert.equal(b.settings().emails, true)
+  const made = b.request({ ...customer, date: '2026-06-06', start: 600, hours: 2 }, '9.9.9.9', now)
+  const one = b.get(made.id)
+  assert.equal(one.ref, made.ref)
+  assert.equal(one.email, customer.email)
+  b.markMail(made.id, 'received', true)
+  b.markMail(made.id, 'confirmed', false)
+  assert.deepEqual(b.overview(now).bookings.find((x) => x.id === made.id).mailed, { received: 'sent', confirmed: 'failed' })
+  // Other open dates for a polite decline come after the requested day.
+  const other = b.otherDates(one, now)
+  assert.equal(other.length, 3)
+  assert.ok(other.every((d) => d > '2026-06-06'))
+  b.change({ kind: 'settings', settings: { ...defaultSettings(), emails: false } }, now)
+  assert.equal(b.settings().emails, false)
+  assert.equal(cleanSettings({ ...defaultSettings(), emails: undefined }).emails, true)
+})

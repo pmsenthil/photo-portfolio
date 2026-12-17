@@ -31,6 +31,7 @@ export const defaultSettings = () => ({
   minHours: 1,
   maxHours: 12,
   expireDays: 5, // unanswered requests stop holding their time after this many days (0 = never)
+  emails: true, // send booking emails automatically (when Resend is connected)
   types: [
     'Wedding',
     'Engagement',
@@ -95,6 +96,7 @@ export function cleanSettings(input) {
     minHours,
     maxHours,
     expireDays: whole(input.expireDays ?? base.expireDays, 0, 30, 'how long requests are held'),
+    emails: input.emails !== false,
     types,
   }
 }
@@ -132,6 +134,35 @@ export class Bookings {
     add('bookings', 'heard', 'TEXT')
     add('bookings', 'contact', 'TEXT')
     add('busy', 'until', 'TEXT') // last day of a multi-day block
+    add('bookings', 'mailed', 'TEXT') // which automatic emails went out: {"confirmed":"sent",...}
+  }
+  // One booking with its reference, for emails.
+  get(id) {
+    const b = this.sql.exec('SELECT * FROM bookings WHERE id=?', String(id)).toArray()[0]
+    return b ? { ...b, ref: reference(b.id), hours: b.minutes / 60, contact: b.contact || 'email' } : null
+  }
+  // Remember whether an automatic email was sent (only the outcome, never the message).
+  markMail(id, kind, ok) {
+    const b = this.sql.exec('SELECT mailed FROM bookings WHERE id=?', String(id)).toArray()[0]
+    if (!b) return
+    let mailed = {}
+    try {
+      mailed = JSON.parse(b.mailed || '{}') || {}
+    } catch {}
+    mailed[kind] = ok ? 'sent' : 'failed'
+    this.sql.exec('UPDATE bookings SET mailed=? WHERE id=?', JSON.stringify(mailed), String(id))
+  }
+  // Up to three other open dates on or after a booking's date, for a polite decline.
+  otherDates(b, now = new Date()) {
+    const found = []
+    let month = (b.date > today(now) ? b.date : today(now)).slice(0, 7)
+    for (let i = 0; i < 3 && found.length < 3; i++) {
+      for (const [d, slots] of Object.entries(this.availability(month, now).days))
+        if (d > b.date && found.length < 3 && slots.some(([, h]) => h >= b.minutes / 60)) found.push(d)
+      const [y, m] = month.split('-').map(Number)
+      month = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)
+    }
+    return found
   }
   // Requests nobody answered in time stop holding the calendar.
   expire(now = new Date()) {
@@ -270,7 +301,13 @@ export class Bookings {
         from,
       )
       .toArray()
-      .map((b) => ({ ...b, ref: reference(b.id), hours: b.minutes / 60, contact: b.contact || 'email' }))
+      .map((b) => {
+        let mailed = {}
+        try {
+          mailed = JSON.parse(b.mailed || '{}') || {}
+        } catch {}
+        return { ...b, ref: reference(b.id), hours: b.minutes / 60, contact: b.contact || 'email', mailed }
+      })
     const events = this.sql
       .exec('SELECT * FROM busy WHERE COALESCE(until,date) >= ? ORDER BY date, start LIMIT 1000', from)
       .toArray()

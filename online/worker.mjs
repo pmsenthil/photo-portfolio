@@ -6,6 +6,7 @@ import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
 import { Bookings, today } from './booking.mjs'
 import { Visits } from './visits.mjs'
+import { Mailer, bookingMessage } from './mail.mjs'
 import { Geocoder } from './geocode.mjs'
 
 const safe = {
@@ -80,6 +81,7 @@ export class Portfolio extends DurableObject {
     this.bookings = new Bookings(this.sql)
     this.geocoder = new Geocoder(this.sql, env)
     this.visits = new Visits(this.sql)
+    this.mailer = new Mailer(env)
     this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
     this.sql.exec(
       'CREATE TABLE IF NOT EXISTS photos (id TEXT, width INTEGER, bytes BLOB NOT NULL, PRIMARY KEY(id,width))',
@@ -140,9 +142,20 @@ export class Portfolio extends DurableObject {
     if (!session) reject('Sign in to edit the portfolio.', 401)
     if (action === 'library') return json(this.state())
     // Bookings are separate from the photo draft and take effect immediately.
-    if (action === 'bookings') return json(this.bookings.overview())
+    if (action === 'bookings') return json({ ...this.bookings.overview(), mail: this.mailer.ready })
     if (action === 'visitors') return json(this.visits.overview(url.searchParams.get('days')))
-    if (action === 'booking') return json(this.bookings.change(await body(request)))
+    if (action === 'booking') {
+      const change = await body(request)
+      let overview = this.bookings.change(change)
+      // Accepting, declining or cancelling emails the customer straight away.
+      const kind =
+        change?.kind === 'decide' && { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[change.decision]
+      if (kind && this.mailer.ready && overview.settings.emails) {
+        await this.bookingMail(kind, change.id)
+        overview = this.bookings.overview()
+      }
+      return json({ ...overview, mail: this.mailer.ready })
+    }
     let data, upload, ref
     if (action === 'upload') {
       checkSize(request, 13000000)
@@ -275,6 +288,19 @@ export class Portfolio extends DurableObject {
       headers: { ...safe, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
     })
   }
+  // Sends one automatic booking email and records only whether it went out.
+  async bookingMail(kind, id) {
+    const b = this.bookings.get(id)
+    if (!b) return
+    const profile = (this.read('live') || getSeed()).library.profile || {}
+    const owner = profile.email
+    const words = { owner: profile.name || 'PM Senthil' }
+    if (kind === 'declined') words.otherDates = this.bookings.otherDates(b)
+    const ok = await this.mailer.send({ to: b.email, replyTo: owner, message: bookingMessage(kind, b, words) })
+    this.bookings.markMail(id, kind, ok)
+    if (kind === 'received' && owner)
+      await this.mailer.send({ to: owner, replyTo: b.email, message: bookingMessage('owner', b, words) })
+  }
   // Public booking calendar and request form.
   async book(request, url) {
     const action = url.pathname.slice(bookApi.length)
@@ -288,7 +314,11 @@ export class Portfolio extends DurableObject {
       const data = await request.json().catch(() => null)
       if (!data || typeof data !== 'object') reject('Please check the form and try again.')
       const ip = request.headers.get('CF-Connecting-IP') || 'local'
-      return json({ ok: true, booking: this.bookings.request(data, ip) })
+      const booking = this.bookings.request(data, ip)
+      // Tell the customer we have it, and tell the photographer, without slowing the page.
+      if (this.mailer.ready && this.bookings.settings().emails)
+        this.ctx.waitUntil(this.bookingMail('received', booking.id).catch(() => {}))
+      return json({ ok: true, booking })
     }
     return missing()
   }

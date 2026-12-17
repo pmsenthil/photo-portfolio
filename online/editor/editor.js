@@ -1161,6 +1161,18 @@ function bookingCard(b) {
       element('p', 'Not answered within ' + bookingData.settings.expireDays + ' days, so this time is open to others again. You can still accept it if it’s free.', 'booking-tip'),
     )
   who.append(element('small', 'Requested ' + new Date(b.created).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })))
+  // Which automatic emails went to the customer.
+  const mailNames = { received: 'Request received', confirmed: 'Confirmation', declined: 'Decline', cancelled: 'Cancellation' }
+  for (const [kind, result] of Object.entries(b.mailed || {}))
+    who.append(
+      element(
+        'p',
+        result === 'sent'
+          ? '✓ ' + (mailNames[kind] || kind) + ' email sent automatically'
+          : '! ' + (mailNames[kind] || kind) + ' email could not be sent. Use the Email button below.',
+        'booking-mailed ' + result,
+      ),
+    )
   const actions = element('div', '', 'booking-actions')
   const button = (label, cls, fn) => {
     const btn = element('button', label, cls)
@@ -1210,6 +1222,15 @@ function bookingCard(b) {
 }
 function renderBookings(data) {
   bookingData = data
+  // Whether booking emails go out by themselves.
+  const mailNote = byId('booking-mail')
+  mailNote.hidden = false
+  mailNote.className = 'booking-mail ' + (data.mail && data.settings.emails !== false ? 'on' : 'off')
+  mailNote.textContent = !data.mail
+    ? 'Automatic emails are not connected yet. Use the Email and Text buttons on each booking to reply.'
+    : data.settings.emails === false
+      ? 'Automatic emails are turned off (Hours tab). Use the Email and Text buttons to reply.'
+      : 'Automatic emails are on: customers are emailed when a request arrives and when you accept, decline or cancel, and you are emailed about each new request.'
   queueMicrotask(() => !byId('panel-calendar').hidden && drawCalendar())
   bookingBadge(data.pending)
   const list = byId('booking-list')
@@ -1255,6 +1276,7 @@ function renderBookings(data) {
   const s = data.settings
   const f = byId('hours-form')
   f.elements.open.checked = s.open
+  f.elements.emails.checked = s.emails !== false
   for (const k of ['notice', 'horizon', 'minHours', 'maxHours', 'buffer', 'expireDays']) f.elements[k].value = s[k]
   f.elements.types.value = s.types.join('\n')
   const week = byId('week')
@@ -1501,6 +1523,7 @@ byId('hours-form').onsubmit = async (event) => {
   const f = event.target.elements
   const settings = {
     open: f.open.checked,
+    emails: f.emails.checked,
     week: days.map((_, i) => (f['day' + i].checked ? [fromInput(f['from' + i].value), fromInput(f['to' + i].value)] : null)),
     notice: Number(f.notice.value),
     horizon: Number(f.horizon.value),

@@ -119,3 +119,14 @@ The website tells search engines about every page and photo automatically. Each 
 
 Visitors can't right-click or long-press a photo to save it, can't drag photos out of the page, and can't save the page with Ctrl+S (Cmd+S on a Mac). Printouts leave the photos out. Each attempt shows a short note asking people to email you for permission. No website can stop screenshots, so the watermark on your photos is what protects them there.
 
+## Automatic booking emails
+
+Once connected to Resend (a free email-sending service, up to 100 emails a day), the website emails customers by itself:
+
+- when they send a request ("we received your request", with their reference)
+- when you press **Accept** (confirmation, with an Add to Google Calendar button)
+- when you press **Decline** (a polite note with up to three other open dates)
+- when you press **Cancel booking**
+
+You also get an email about every new request. Emails come from bookings@pmsenthilphotography.com, and when customers reply, it goes to your own email. Each booking in Studio shows a ✓ for every email that went out. You can turn this off under Bookings → **Hours** ("Email customers automatically"). The Email and Text buttons still work for personal replies.
+

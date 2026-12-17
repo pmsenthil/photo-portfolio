@@ -1355,3 +1355,28 @@ label.check.inline {
     grid-template-columns: 1fr;
   }
 }
+
+.booking-mail {
+  margin: -4px 0 14px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 0.92rem;
+}
+.booking-mail.on {
+  background: rgba(108, 178, 240, 0.14);
+  border-left: 3px solid #6cb2f0;
+}
+.booking-mail.off {
+  background: rgba(217, 181, 132, 0.12);
+  border-left: 3px solid var(--gold);
+}
+.booking-mailed {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+}
+.booking-mailed.sent {
+  color: #8fc79a;
+}
+.booking-mailed.failed {
+  color: #f0a58a;
+}
