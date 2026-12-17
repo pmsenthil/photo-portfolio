@@ -98,6 +98,40 @@ img {
   max-width: 100%;
   background: var(--proof) center / cover no-repeat;
   -webkit-user-drag: none;
+  /* No "Save image" pop-up on a long press (iPhone, iPad) and no selecting photos. */
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+canvas {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+/* The note shown when someone tries to save a photo. */
+.protect-note {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 200;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0c0d0deb;
+  color: var(--paper);
+  font-size: 0.92rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 10px);
+  transition:
+    opacity 0.35s var(--ease),
+    transform 0.35s var(--ease);
+}
+.protect-note.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 svg {
   display: block;
@@ -963,7 +997,18 @@ html.still *:after {
   transform: translate3d(var(--x, 0), var(--y, 0), 0) scale(2);
 }
 @media print {
+  /* Printing (or "Save as PDF") leaves the photographs out. */
+  img,
+  canvas,
+  picture,
+  video,
   .wm {
-    opacity: 0.25;
+    visibility: hidden !important;
+  }
+  body::before {
+    content: 'Photographs © PMSenthil Photography. Printing and copying are not permitted.';
+    display: block;
+    padding: 12px 0;
+    color: #000;
   }
 }

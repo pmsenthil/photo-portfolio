@@ -115,3 +115,7 @@ Only you can see these numbers. The website counts visits itself, with no cookie
 
 The website tells search engines about every page and photo automatically. Each time you publish in Studio, Bing (which also powers Yahoo and DuckDuckGo) is told about the changes right away. Google finds pages through the sitemap, and it's fastest once the site is added to Google Search Console, which needs your Google sign-in. Album descriptions you write in Studio become the text Google shows under each album, so a short, specific description (for example "Wedding photography in Connecticut and New York") helps.
 
+## Photo protection
+
+Visitors can't right-click or long-press a photo to save it, can't drag photos out of the page, and can't save the page with Ctrl+S (Cmd+S on a Mac). Printouts leave the photos out. Each attempt shows a short note asking people to email you for permission. No website can stop screenshots, so the watermark on your photos is what protects them there.
+

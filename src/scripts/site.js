@@ -4,6 +4,7 @@ import { lightbox } from './viewer'
 import { $$, wrap, reduce, swipe, steps, setCounter } from './util'
 import { carousel } from './carousel'
 import { watermarkAll } from './watermark'
+import { protectPhotos } from './protect'
 
 const find = (q) => document.querySelector(q)
 const skip = () => document.documentElement.classList.remove('premiere')
@@ -274,6 +275,7 @@ if (copy)
   }
 
 // Logo watermark over photos on album pages, the homepage and the About slideshow.
+protectPhotos()
 watermarkAll(
   '.album-frames img[data-wm], .contact-sheet img[data-wm], .cover-frame img[data-wm], .plane img[data-wm], .hero-frame img[data-wm]',
 )
