@@ -5,7 +5,8 @@ import editor from '../.online/editor.json'
 import { Access, prod, isLocal } from './access.mjs'
 import { reject, applyChange, visibleLibrary, validatePublication, parseUpload } from './library.mjs'
 import { Bookings, today } from './booking.mjs'
-import { Visits } from './visits.mjs'
+import { Visits, BOT } from './visits.mjs'
+import { HumanCheck } from './humancheck.mjs'
 import { Mailer, bookingMessage } from './mail.mjs'
 import { Geocoder } from './geocode.mjs'
 
@@ -81,6 +82,7 @@ export class Portfolio extends DurableObject {
     this.bookings = new Bookings(this.sql)
     this.geocoder = new Geocoder(this.sql, env)
     this.visits = new Visits(this.sql)
+    this.human = new HumanCheck(this.sql)
     this.mailer = new Mailer(env)
     this.sql.exec('CREATE TABLE IF NOT EXISTS snapshots (name TEXT PRIMARY KEY, content TEXT NOT NULL)')
     this.sql.exec(
@@ -329,6 +331,11 @@ export class Portfolio extends DurableObject {
   // Public booking calendar and request form.
   async book(request, url) {
     const action = url.pathname.slice(bookApi.length)
+    // A fresh ticket for the invisible person check (see humancheck.mjs).
+    if (request.method === 'GET' && action === 'ticket')
+      return new Response(JSON.stringify(await this.human.issue()), {
+        headers: { ...safe, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      })
     if (request.method === 'GET' && action === 'availability')
       return json(this.bookings.availability(url.searchParams.get('month') || ''))
     if (request.method === 'POST' && action === 'request') {
@@ -338,8 +345,17 @@ export class Portfolio extends DurableObject {
       checkSize(request, 8000)
       const data = await request.json().catch(() => null)
       if (!data || typeof data !== 'object') reject('Please check the form and try again.')
+      // Bots are turned away: known robot programs, and anything without a valid person-check ticket.
+      if (BOT.test(request.headers.get('User-Agent') || 'bot')) reject('Please book from the website.', 403)
+      let used
+      try {
+        used = await this.human.verify(data.ticket, data.nonce)
+      } catch (err) {
+        reject(err.message, err.status || 400)
+      }
       const ip = request.headers.get('CF-Connecting-IP') || 'local'
       const booking = this.bookings.request(data, ip)
+      used()
       // Tell the customer we have it, and tell the photographer, without slowing the page.
       if (this.mailer.ready && this.bookings.settings().emails)
         this.ctx.waitUntil(this.bookingMail('received', booking.id).catch(() => {}))

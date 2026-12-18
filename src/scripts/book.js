@@ -194,6 +194,35 @@ export function booking() {
   })
   hoursSel.onchange = updateChosen
 
+  // The invisible person check: get a signed ticket and solve its small puzzle in the background
+  // while the visitor chooses a date and fills in the form.
+  let proof = null
+  async function zeroBits(text) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+    let bits = 0
+    for (const byte of d) {
+      if (byte === 0) {
+        bits += 8
+        continue
+      }
+      bits += Math.clz32(byte) - 24
+      break
+    }
+    return bits
+  }
+  function newProof() {
+    proof = (async () => {
+      const response = await fetch('/book/api/ticket', { cache: 'no-store' })
+      if (!response.ok) throw Error('ticket')
+      const { ticket, bits } = await response.json()
+      let nonce = 0
+      while ((await zeroBits(ticket + ':' + nonce)) < bits) nonce++
+      return { ticket, nonce }
+    })()
+    proof.catch(() => {})
+  }
+  newProof()
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     say('')
@@ -207,13 +236,26 @@ export function booking() {
     submit.disabled = true
     submit.textContent = 'Sending…'
     try {
+      let check
+      try {
+        check = await proof
+      } catch {
+        newProof()
+        check = await proof
+      }
       const response = await fetch('/book/api/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, date, start: slot[0], hours: Number(hoursSel.value) }),
+        body: JSON.stringify({ ...fields, date, start: slot[0], hours: Number(hoursSel.value), ...check }),
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) {
+        // A stale or used ticket: fetch a fresh one so the next try works without reloading.
+        if (/reload the page/.test(result.error || '')) {
+          newProof()
+          say('Please press Request booking again.')
+          return
+        }
         say(result.error || 'Your request could not be sent. Please try again.')
         if (response.status === 409) {
           date = slot = null

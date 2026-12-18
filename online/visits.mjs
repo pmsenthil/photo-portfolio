@@ -7,7 +7,7 @@
 // day, so visits cannot be linked across days and no IP address is stored.
 import { today } from './booking.mjs'
 
-const BOT =
+export const BOT =
   /bot|crawl|spider|slurp|archiver|preview|facebookexternalhit|whatsapp|telegram|discord|slack|embedly|headless|lighthouse|pagespeed|pingdom|uptime|monitor|curl|wget|python|httpclient|go-http|node-fetch|axios|java\/|scrapy|semrush|ahrefs|bingpreview/i
 const KEEP_DAYS = 400
 const KINDS = ['page', 'country', 'referrer', 'device']

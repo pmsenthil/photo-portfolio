@@ -313,17 +313,34 @@ const open = await (await get('/book/api/availability?month=' + nextMonth)).json
 assert.ok(open.types.includes('Wedding'))
 const [day, slots] = Object.entries(open.days)[0]
 const [start, most] = slots[0]
-const bookPost = (data, headers = {}) =>
+// The invisible person check: a signed ticket plus a small puzzle, not usable in the first 3 seconds.
+const solve = async () => {
+  const { ticket, bits } = await (await get('/book/api/ticket')).json()
+  const { leadingZeroBits } = await import('./humancheck.mjs')
+  let nonce = 0
+  while ((await leadingZeroBits(ticket + ':' + nonce)) < bits) nonce++
+  return { ticket, nonce }
+}
+const early = await solve()
+const proofs = [await solve(), await solve(), await solve()]
+const bookPost = (data, headers = {}, proof = proofs.shift()) =>
   req('/book/api/request', {
     method: 'POST',
     headers: { origin, 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, ...proof }),
   })
 const asking = { name: 'Test Customer', email: 'test@example.com', phone: '860 555 0123', type: 'Wedding', notes: 'Test only', guests: '80', heard: 'Instagram', contact: 'call', date: day, start, hours: Math.min(2, most) }
-assert.equal((await bookPost(asking, { origin: 'https://example.org' })).status, 403)
+assert.equal((await bookPost(asking, {}, early)).status, 400) // sent faster than a person could
+await new Promise((r) => setTimeout(r, 3200))
+assert.equal((await bookPost(asking, {}, {})).status, 400) // no person-check ticket
+assert.equal((await bookPost(asking, {}, { ticket: early.ticket, nonce: 0 })).status, 400) // puzzle not solved
+assert.equal((await bookPost(asking, { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' }, early)).status, 403) // known robot
+assert.equal((await bookPost(asking, { origin: 'https://example.org' }, early)).status, 403)
 assert.equal((await req('/book/api/request', { method: 'PUT' })).status, 404)
+const used = proofs[0]
 const sent = await bookPost(asking)
 assert.equal(sent.status, 200, (await sent.clone().json()).error)
+assert.equal((await bookPost({ ...asking, date: Object.keys(open.days)[1] }, {}, used)).status, 400) // a ticket works once
 assert.match((await sent.clone().json()).booking.ref, /^PM-[0-9A-F]{6}$/)
 assert.equal((await bookPost(asking)).status, 409) // same time can't be taken twice
 const after = await (await get('/book/api/availability?month=' + nextMonth)).json()
