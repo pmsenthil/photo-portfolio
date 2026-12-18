@@ -1484,6 +1484,158 @@ async function openVisitors() {
   }
 }
 byId('open-visitors').onclick = openVisitors
+
+// Download backup: albums, text, settings, bookings and every photo web copy, packed into one
+// .zip on this computer. The zip is built here in the browser (stored, not compressed: JPEGs
+// don't shrink), so nothing extra runs on the website.
+const crcTable = (() => {
+  const t = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    t[n] = c >>> 0
+  }
+  return t
+})()
+function crc32(bytes) {
+  let c = 0xffffffff
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+function zipFiles(files) {
+  // files: [{ name, bytes: Uint8Array }] → Blob in the ZIP format (method 0, UTF-8 names)
+  const parts = [],
+    central = []
+  let offset = 0
+  const now = new Date()
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()
+  const enc = new TextEncoder()
+  for (const f of files) {
+    const name = enc.encode(f.name)
+    const crc = crc32(f.bytes)
+    const head = new DataView(new ArrayBuffer(30))
+    head.setUint32(0, 0x04034b50, true)
+    head.setUint16(4, 20, true)
+    head.setUint16(6, 0x0800, true)
+    head.setUint16(10, time, true)
+    head.setUint16(12, date, true)
+    head.setUint32(14, crc, true)
+    head.setUint32(18, f.bytes.length, true)
+    head.setUint32(22, f.bytes.length, true)
+    head.setUint16(26, name.length, true)
+    parts.push(head.buffer, name, f.bytes)
+    const dir = new DataView(new ArrayBuffer(46))
+    dir.setUint32(0, 0x02014b50, true)
+    dir.setUint16(4, 20, true)
+    dir.setUint16(6, 20, true)
+    dir.setUint16(8, 0x0800, true)
+    dir.setUint16(12, time, true)
+    dir.setUint16(14, date, true)
+    dir.setUint32(16, crc, true)
+    dir.setUint32(20, f.bytes.length, true)
+    dir.setUint32(24, f.bytes.length, true)
+    dir.setUint16(28, name.length, true)
+    dir.setUint32(42, offset, true)
+    central.push(dir.buffer, name)
+    offset += 30 + name.length + f.bytes.length
+  }
+  const size = central.reduce((n, p) => n + p.byteLength, 0)
+  const end = new DataView(new ArrayBuffer(22))
+  end.setUint32(0, 0x06054b50, true)
+  end.setUint16(8, files.length, true)
+  end.setUint16(10, files.length, true)
+  end.setUint32(12, size, true)
+  end.setUint32(16, offset, true)
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' })
+}
+const safeName = (v, fallback) =>
+  (String(v || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || fallback)
+async function downloadBackup() {
+  const button = byId('download-backup')
+  button.disabled = true
+  try {
+    note('Preparing your backup…', 60000)
+    const response = await fetch('/studio/api/backup', { cache: 'no-store', credentials: 'same-origin' })
+    if (!response.ok) throw Error('Studio could not prepare the backup. Sign in again and retry.')
+    const backup = await response.json()
+    // Where each photo lives, so the largest copy can be saved under its album and title.
+    const named = new Map()
+    for (const snap of [backup.snapshots.draft, backup.snapshots.live, backup.snapshots.previous])
+      for (const album of snap?.library?.albums || [])
+        album.photos.forEach((p, i) => {
+          if (!named.has(p.id))
+            named.set(p.id, { album: safeName(album.title, 'Album'), title: String(i + 1).padStart(2, '0') + ' ' + safeName(p.title, 'Photo') })
+        })
+    const files = [],
+      paths = {},
+      used = new Set()
+    const unique = (path) => {
+      let p = path,
+        n = 2
+      while (used.has(p.toLowerCase())) p = path.replace(/(\.jpg)$/, ' (' + n++ + ')$1')
+      used.add(p.toLowerCase())
+      return p
+    }
+    let done = 0
+    for (const { id, widths } of backup.photos) {
+      done++
+      note('Saving photo ' + done + ' of ' + backup.photos.length + '…', 60000)
+      const largest = Math.max(...widths)
+      paths[id] = {}
+      for (const width of widths) {
+        const r = await fetch('/studio/api/photo?id=' + encodeURIComponent(id) + '&width=' + width, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        if (!r.ok) throw Error('A photo could not be saved. Check your connection and try again.')
+        const where = named.get(id)
+        const path = unique(
+          width === largest
+            ? where
+              ? 'Albums/' + where.album + '/' + where.title + '.jpg'
+              : 'Albums/Not in any album/' + id + '.jpg'
+            : 'Web sizes/' + id + '/' + width + '.jpg',
+        )
+        paths[id][width] = path
+        files.push({ name: path, bytes: new Uint8Array(await r.arrayBuffer()) })
+      }
+    }
+    backup.files = paths
+    const enc = new TextEncoder()
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+    files.unshift(
+      {
+        name: 'READ ME.txt',
+        bytes: enc.encode(
+          'PM Senthil Photography: Studio backup made ' + new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' (Connecticut time).\r\n\r\n' +
+            'Albums: the largest web copy of every photo, in a folder for each album.\r\n' +
+            'Web sizes: the smaller copies the website shows on phones and in lists.\r\n' +
+            'backup.json: album names, captions, places, profile, booking settings, bookings and your own events,\r\n' +
+            'for the published site, the unpublished draft and the previous version.\r\n\r\n' +
+            'These are web copies (up to 3000 pixels, watermarked), not your full-size originals.\r\n' +
+            'backup.json contains your customers\' names and contact details: keep this file private.\r\n',
+        ),
+      },
+      { name: 'backup.json', bytes: enc.encode(JSON.stringify(backup, null, 1)) },
+    )
+    note('Packing ' + files.length + ' files…', 60000)
+    const blob = zipFiles(files)
+    const link = element('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'PM Senthil Photography backup ' + day + '.zip'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    note('Backup saved to your Downloads: ' + backup.photos.length + ' photos, ' + (blob.size / 1048576).toFixed(0) + ' MB. Keep it somewhere safe and private.', 12000)
+  } catch (err) {
+    note(err.message || 'The backup could not be made.')
+  } finally {
+    button.disabled = false
+  }
+}
+byId('download-backup').onclick = downloadBackup
 byId('close-visitors').onclick = () => dialogVisitors.close()
 for (const tab of byId('visit-span').querySelectorAll('button'))
   tab.onclick = () => {

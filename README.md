@@ -130,3 +130,13 @@ Once connected to Resend (a free email-sending service, up to 100 emails a day),
 
 You also get an email about every new request. Emails come from bookings@pmsenthilphotography.com, and when customers reply, it goes to your own email. Each booking in Studio shows a ✓ for every email that went out. You can turn this off under Bookings → **Hours** ("Email customers automatically"). The Email and Text buttons still work for personal replies.
 
+## Backups
+
+In Studio, click **Download backup** at the top. Studio saves one .zip file to your Downloads folder with:
+
+- **Albums:** every photo in a folder for its album, named by number and title (the largest web copy, up to 3000 pixels, watermarked)
+- **Web sizes:** the smaller copies the website uses
+- **backup.json:** all your album names, captions, places, profile and booking details
+
+These are the website's copies, not your full-size originals, so keep backing those up separately. The backup includes your customers' names and contact details, so store it somewhere private, such as an external drive or a private cloud folder. Making a backup once a month, and after big changes, is a good habit.
+

@@ -131,7 +131,7 @@ export class Portfolio extends DurableObject {
     if (request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin || request.headers.get('X-Studio') !== '1')
         reject('Open Studio from the portfolio website.', 403)
-    } else if (request.method !== 'GET' || !['library', 'bookings', 'visitors'].includes(action)) return missing()
+    } else if (request.method !== 'GET' || !['library', 'bookings', 'visitors', 'backup', 'photo'].includes(action)) return missing()
     if (action === 'login') {
       const sessionCookie = await this.access.login(request, url, await body(request, 1024))
       return json(this.state(), 200, { 'Set-Cookie': sessionCookie })
@@ -144,6 +144,31 @@ export class Portfolio extends DurableObject {
     // Bookings are separate from the photo draft and take effect immediately.
     if (action === 'bookings') return json({ ...this.bookings.overview(), mail: this.mailer.ready })
     if (action === 'visitors') return json(this.visits.overview(url.searchParams.get('days')))
+    // Backup: everything Studio stores, so a copy can be kept off Cloudflare. Studio downloads the
+    // list first, then each photo web copy, and packs them into one .zip on the photographer's computer.
+    if (action === 'backup') {
+      const photos = new Map()
+      for (const row of this.sql.exec('SELECT id, width FROM photos ORDER BY id, width'))
+        photos.set(row.id, [...(photos.get(row.id) || []), Number(row.width)])
+      return json({
+        format: 'pmsenthil-photography-backup',
+        version: 1,
+        created: new Date().toISOString(),
+        site: prod,
+        snapshots: { live: this.read('live'), draft: this.read('draft'), previous: this.read('previous') },
+        bookings: this.bookings.export(),
+        photos: [...photos].map(([id, widths]) => ({ id, widths })),
+      })
+    }
+    if (action === 'photo') {
+      const id = url.searchParams.get('id') || ''
+      const width = Number(url.searchParams.get('width'))
+      const row = this.sql.exec('SELECT bytes FROM photos WHERE id=? AND width=?', id, width).toArray()[0]
+      if (!row) return missing()
+      return new Response(row.bytes, {
+        headers: { ...privateHeaders, 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' },
+      })
+    }
     if (action === 'booking') {
       const change = await body(request)
       let overview = this.bookings.change(change)

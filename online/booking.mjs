@@ -136,6 +136,14 @@ export class Bookings {
     add('busy', 'until', 'TEXT') // last day of a multi-day block
     add('bookings', 'mailed', 'TEXT') // which automatic emails went out: {"confirmed":"sent",...}
   }
+  // Every booking record, for Studio's backup download.
+  export() {
+    return {
+      settings: this.settings(),
+      bookings: this.sql.exec('SELECT * FROM bookings ORDER BY date, start').toArray().map((b) => ({ ...b })),
+      events: this.sql.exec('SELECT * FROM busy ORDER BY date, start').toArray().map((b) => ({ ...b })),
+    }
+  }
   // One booking with its reference, for emails.
   get(id) {
     const b = this.sql.exec('SELECT * FROM bookings WHERE id=?', String(id)).toArray()[0]
