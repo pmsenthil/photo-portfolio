@@ -7,9 +7,9 @@ const route = Astro.url.pathname
 const nav = [
   ['Collections', '/#collections'],
   ...(photos.some((p) => p.region || p.place) ? [['Places', '/places/']] : []),
-  ['About', '/about/'],
-  ['Book', '/book/'],
+  ['Book Me', '/book/'],
   ['Contact', '/contact/'],
+  ['About', '/about/'],
 ]
 const current = (link: string) =>
   link === route || (link === '/#collections' && route.startsWith('/gallery/'))
