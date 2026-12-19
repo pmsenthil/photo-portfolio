@@ -23,8 +23,7 @@ const { profile } = exhibition(Astro.locals)
 
     <noscript>
       <p class="booking-note">
-        Online booking needs JavaScript. You can also email{' '}
-        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>.
+        Online booking needs JavaScript. You can also <a class="under" href={'mailto:' + profile.email}>email me</a>.
       </p>
     </noscript>
 
@@ -144,8 +143,7 @@ const { profile } = exhibition(Astro.locals)
         >
       </div>
       <p>
-        Your time is held while I review your request. I’ll be in touch soon to confirm. Questions? Email{' '}
-        <a class="under" href={'mailto:' + profile.email}>{profile.email}</a>.
+        Your time is held while I review your request. I’ll be in touch soon to confirm. Questions? <a class="under" href={'mailto:' + profile.email}>Email me</a>.
       </p>
     </section>
   </article>
