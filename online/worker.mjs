@@ -7,6 +7,7 @@ import { reject, applyChange, visibleLibrary, validatePublication, parseUpload }
 import { Bookings, today } from './booking.mjs'
 import { Visits, BOT } from './visits.mjs'
 import { HumanCheck } from './humancheck.mjs'
+import { calendarFile } from './calendar.mjs'
 import { Mailer, bookingMessage } from './mail.mjs'
 import { Geocoder } from './geocode.mjs'
 
@@ -144,7 +145,8 @@ export class Portfolio extends DurableObject {
     if (!session) reject('Sign in to edit the portfolio.', 401)
     if (action === 'library') return json(this.state())
     // Bookings are separate from the photo draft and take effect immediately.
-    if (action === 'bookings') return json({ ...this.bookings.overview(), mail: this.mailer.ready })
+    if (action === 'bookings')
+      return json({ ...this.bookings.overview(), mail: this.mailer.ready, calendar: this.calendarLink() })
     if (action === 'visitors') return json(this.visits.overview(url.searchParams.get('days')))
     // Backup: everything Studio stores, so a copy can be kept off Cloudflare. Studio downloads the
     // list first, then each photo web copy, and packs them into one .zip on the photographer's computer.
@@ -173,6 +175,9 @@ export class Portfolio extends DurableObject {
     }
     if (action === 'booking') {
       const change = await body(request)
+      // A new private calendar link; the old one stops working.
+      if (change?.kind === 'calendar-reset')
+        return json({ ...this.bookings.overview(), mail: this.mailer.ready, calendar: this.calendarLink(true) })
       let overview = this.bookings.change(change)
       // Accepting, declining or cancelling emails the customer straight away.
       const kind =
@@ -181,7 +186,7 @@ export class Portfolio extends DurableObject {
         await this.bookingMail(kind, change.id)
         overview = this.bookings.overview()
       }
-      return json({ ...overview, mail: this.mailer.ready })
+      return json({ ...overview, mail: this.mailer.ready, calendar: this.calendarLink() })
     }
     let data, upload, ref
     if (action === 'upload') {
@@ -315,6 +320,37 @@ export class Portfolio extends DurableObject {
       headers: { ...safe, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
     })
   }
+  // The private calendar link's secret code (made once; a reset makes a new one).
+  calendarCode(reset = false) {
+    const get = () => this.sql.exec("SELECT value FROM site_secrets WHERE name='calendar-feed'").toArray()[0]?.value
+    if (reset || !get()) {
+      const code = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      this.sql.exec("INSERT OR REPLACE INTO site_secrets (name, value) VALUES ('calendar-feed', ?)", code)
+    }
+    return get()
+  }
+  calendarLink(reset = false) {
+    return prod + '/calendar/' + this.calendarCode(reset) + '.ics'
+  }
+  // The calendar file for Google Calendar and other apps, only for the right secret link.
+  calendar(url) {
+    const match = /^\/calendar\/([0-9a-f]{32})\.ics$/.exec(url.pathname)
+    const code = this.sql.exec("SELECT value FROM site_secrets WHERE name='calendar-feed'").toArray()[0]?.value
+    if (!match || !code) return missing()
+    let diff = 0
+    for (let i = 0; i < 32; i++) diff |= match[1].charCodeAt(i) ^ code.charCodeAt(i)
+    if (diff) return missing()
+    this.bookings.expire()
+    return new Response(calendarFile(this.bookings.calendarRows()), {
+      headers: {
+        ...privateHeaders,
+        'Content-Type': 'text/calendar; charset=utf-8',
+        'Content-Disposition': 'inline; filename="pm-senthil-photography.ics"',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    })
+  }
   // Sends one automatic booking email and records only whether it went out.
   async bookingMail(kind, id) {
     const b = this.bookings.get(id)
@@ -432,6 +468,7 @@ export class Portfolio extends DurableObject {
       if (url.pathname.startsWith(bookApi)) return await this.book(request, url)
       if (url.pathname.startsWith('/media/')) return await this.media(request, url)
       if (url.pathname === '/sitemap.xml') return this.sitemap(url)
+      if (url.pathname.startsWith('/calendar/')) return this.calendar(url)
       return await this.page(request, url, url.pathname.startsWith(preview))
     } catch (error) {
       if (error?.reportable) return json({ error: error.message }, error.status)
@@ -465,7 +502,7 @@ export default {
         })
       if (!path.startsWith(api) && !path.startsWith(preview)) return missing()
     }
-    if (path === '/sitemap.xml') {
+    if (path === '/sitemap.xml' || path.startsWith('/calendar/')) {
       try {
         return await env.PORTFOLIO.getByName('exhibition').fetch(request)
       } catch {

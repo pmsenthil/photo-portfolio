@@ -140,3 +140,13 @@ In Studio, click **Download backup** at the top. Studio saves one .zip file to y
 
 These are the website's copies, not your full-size originals, so keep backing those up separately. The backup includes your customers' names and contact details, so store it somewhere private, such as an external drive or a private cloud folder. Making a backup once a month, and after big changes, is a good habit.
 
+## Your bookings in Google Calendar
+
+Studio can show your blocked days, booking requests and confirmed bookings in your own Google Calendar. Set it up once:
+
+1. In Studio, open **Bookings → Hours** and scroll to **Show in Google Calendar**. Click **Copy link**.
+2. On a computer, open Google Calendar. Next to **Other calendars**, click **+**, then **From URL**.
+3. Paste the link and click **Add calendar**. "PM Senthil Photography" appears under Other calendars, and on your phone too.
+
+From then on, whatever you block in Studio and every booking shows up in Google Calendar automatically. Google checks for changes on its own schedule, usually within a day, so it isn't instant. Studio stays the place where customers' availability is decided. Keep the link private. If it's ever shared by mistake, click **Make a new link** and add the new one in Google Calendar.
+

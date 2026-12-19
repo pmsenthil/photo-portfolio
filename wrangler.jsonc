@@ -20,6 +20,7 @@
       "/studio/*",
       "/media/*",
       "/sitemap.xml",
+      "/calendar/*",
     ],
   },
   "main": "./online/worker.mjs",

@@ -1380,3 +1380,30 @@ label.check.inline {
 .booking-mailed.failed {
   color: #f0a58a;
 }
+
+.calendar-link {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.calendar-link h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.calendar-row {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+}
+.calendar-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.calendar-link .booking-tip .text {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

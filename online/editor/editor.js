@@ -1222,6 +1222,7 @@ function bookingCard(b) {
 }
 function renderBookings(data) {
   bookingData = data
+  if (data.calendar) byId('calendar-url').value = data.calendar
   // Whether booking emails go out by themselves.
   const mailNote = byId('booking-mail')
   mailNote.hidden = false
@@ -1636,6 +1637,23 @@ async function downloadBackup() {
   }
 }
 byId('download-backup').onclick = downloadBackup
+
+// The private calendar link for Google Calendar.
+byId('calendar-copy').onclick = async () => {
+  const input = byId('calendar-url')
+  try {
+    await navigator.clipboard.writeText(input.value)
+  } catch {
+    input.select()
+    document.execCommand('copy')
+  }
+  note('Calendar link copied. Paste it in Google Calendar → Other calendars → From URL.')
+}
+byId('calendar-reset').onclick = async (event) => {
+  if (!confirm('Make a new calendar link? The old link stops working, so you will need to add the new one in Google Calendar.')) return
+  await changeBooking({ kind: 'calendar-reset' }, event.currentTarget)
+  note('New calendar link made. Remove the old calendar in Google Calendar and add this one.')
+}
 byId('close-visitors').onclick = () => dialogVisitors.close()
 for (const tab of byId('visit-span').querySelectorAll('button'))
   tab.onclick = () => {

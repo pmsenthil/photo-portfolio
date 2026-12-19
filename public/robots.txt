@@ -3,6 +3,7 @@ User-agent: *
 Allow: /
 Disallow: /studio/
 Disallow: /book/api/
+Disallow: /calendar/
 
 # Ask AI training crawlers not to collect your photos (this does not affect search results)
 User-agent: GPTBot

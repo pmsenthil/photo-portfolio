@@ -426,6 +426,24 @@
           </label>
           <button class="primary" type="submit">Save hours &amp; settings</button>
         </form>
+        <section class="calendar-link" aria-labelledby="calendar-link-title">
+          <h3 id="calendar-link-title">Show in Google Calendar</h3>
+          <p class="booking-tip">
+            Your blocked days, booking requests and confirmed bookings, in your own Google Calendar (or Apple
+            Calendar, Outlook). Set it up once: copy this private link, then in Google Calendar on a computer
+            choose <b>Other calendars → + → From URL</b>, paste it, and click <b>Add calendar</b>. Google
+            checks for changes on its own schedule, usually within a day.
+          </p>
+          <div class="calendar-row">
+            <input id="calendar-url" readonly aria-label="Private calendar link" />
+            <button type="button" class="primary" id="calendar-copy">Copy link</button>
+          </div>
+          <p class="booking-tip">
+            Keep this link private: anyone who has it can see your bookings.
+            <button type="button" class="text" id="calendar-reset">Make a new link</button> (the old one stops
+            working, and you add the new one in Google Calendar).
+          </p>
+        </section>
       </section>
     </dialog>
     <div id="toast" role="status"></div>

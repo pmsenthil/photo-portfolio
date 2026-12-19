@@ -136,6 +136,20 @@ export class Bookings {
     add('busy', 'until', 'TEXT') // last day of a multi-day block
     add('bookings', 'mailed', 'TEXT') // which automatic emails went out: {"confirmed":"sent",...}
   }
+  // Blocks and bookings for the private calendar link (recent and upcoming only).
+  calendarRows(now = new Date()) {
+    const since = new Date(now.getTime() - 60 * 86400000).toISOString().slice(0, 10)
+    return {
+      events: this.sql
+        .exec('SELECT * FROM busy WHERE date >= ? OR until >= ? ORDER BY date, start', since, since)
+        .toArray()
+        .map((e) => ({ ...e })),
+      bookings: this.sql
+        .exec("SELECT * FROM bookings WHERE date >= ? AND status IN ('pending','confirmed') ORDER BY date, start", since)
+        .toArray()
+        .map((b) => ({ ...b, ref: reference(b.id) })),
+    }
+  }
   // Every booking record, for Studio's backup download.
   export() {
     return {
