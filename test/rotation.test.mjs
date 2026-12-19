@@ -55,3 +55,33 @@ test('A new album starts its cover rotation with its first photo on the day it i
   assert.equal(coverOf(album, new Date()).id, 'p1')
   assert.equal(coverOf(album, new Date(Date.now() + 86400000)).id, 'p2')
 })
+
+test('Studio can pick any photo as today\'s cover, or move the cover on to the next photo', async () => {
+  const { applyChange } = await import('../online/library.mjs')
+  const now = new Date()
+  const day = (n) => new Date(Date.parse(connecticutDay(now) + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10)
+  const photo = (id) => ({ id, title: id, alt: id, src: '/media/' + id + '/800.jpg' })
+  // Like Sports: eight photos, counting from four days ago, so today's cover is the 5th (Maria).
+  const names = ['coco', 'novak', 'karolina', 'bianca', 'maria', 'matteo', 'karolina2', 'novak2']
+  const snapshot = { library: { profile: {}, albums: [{ key: 'sports', title: 'Sports', photos: names.map(photo), coverDay: day(4) }] } }
+  const album = snapshot.library.albums[0]
+  const ids = () => album.photos.map((p) => p.id)
+  const edit = (id, cover) => applyChange(snapshot, { action: 'picture', key: 'sports', id, title: id, alt: id, cover })
+  assert.equal(coverOf(album, now).id, 'maria')
+  // Unticking on today's cover moves it to the next photo, without changing the order.
+  edit('maria', false)
+  assert.equal(coverOf(album, now).id, 'matteo')
+  assert.deepEqual(ids(), names)
+  // Unticking a photo that isn't today's cover changes nothing.
+  edit('coco', false)
+  assert.equal(coverOf(album, now).id, 'matteo')
+  // Ticking the first photo (Coco) makes it today's cover even though it's already first.
+  edit('coco', true)
+  assert.equal(coverOf(album, now).id, 'coco')
+  assert.equal(album.coverDay, connecticutDay(now))
+  assert.equal(coverOf(album, new Date(now.getTime() + 86400000)).id, 'novak')
+  // Ticking another photo moves it to the front and makes it today's cover.
+  edit('bianca', true)
+  assert.equal(ids()[0], 'bianca')
+  assert.equal(coverOf(album, now).id, 'bianca')
+})

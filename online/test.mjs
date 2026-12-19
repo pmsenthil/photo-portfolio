@@ -322,7 +322,7 @@ const solve = async () => {
   return { ticket, nonce }
 }
 const early = await solve()
-const proofs = [await solve(), await solve(), await solve()]
+const proofs = []
 const bookPost = (data, headers = {}, proof = proofs.shift()) =>
   req('/book/api/request', {
     method: 'POST',
@@ -331,6 +331,7 @@ const bookPost = (data, headers = {}, proof = proofs.shift()) =>
   })
 const asking = { name: 'Test Customer', email: 'test@example.com', phone: '860 555 0123', type: 'Wedding', notes: 'Test only', guests: '80', heard: 'Instagram', contact: 'call', date: day, start, hours: Math.min(2, most) }
 assert.equal((await bookPost(asking, {}, early)).status, 400) // sent faster than a person could
+proofs.push(await solve(), await solve(), await solve())
 await new Promise((r) => setTimeout(r, 3200))
 assert.equal((await bookPost(asking, {}, {})).status, 400) // no person-check ticket
 assert.equal((await bookPost(asking, {}, { ticket: early.ticket, nonce: 0 })).status, 400) // puzzle not solved

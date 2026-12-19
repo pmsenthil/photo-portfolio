@@ -318,7 +318,7 @@ function openForm(kind, record = {}) {
       if (input.type === 'checkbox') {
         input.checked =
           input.name === 'cover'
-            ? !!record.id && record.id === active.photos.find((p) => !p.hidden)?.id
+            ? !!record.id && record.id === coverToday(active)?.id
             : !!record[input.name]
       } else if (input.type !== 'file') input.value = record[input.name] || ''
     }

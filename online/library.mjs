@@ -1,3 +1,4 @@
+import { coverOf } from '../src/lib/rotation.mjs'
 // The only client-editable values are text, visibility, and order. All site URLs,
 // identifiers and image attributes are created on the server.
 export function reject(message, status = 400) {
@@ -207,19 +208,29 @@ export function applyChange(snapshot, data, image) {
       photo = album.photos.find((p) => p.id === data.id)
       if (!photo) reject('Choose a photograph again.')
     }
+    // Today's cover before this edit (the daily rotation through the visible photos).
+    const visibleBefore = album.photos.filter((p) => !p.hidden)
+    const coverBefore = data.action === 'upload' ? null : coverOf({ photos: visibleBefore, coverDay: album.coverDay })
     Object.assign(photo, caption(data), { hidden: data.hidden === true })
-    if (
-      data.cover === true &&
-      !photo.hidden &&
-      (data.action === 'upload' || album.photos.find((p) => !p.hidden) !== photo)
-    ) {
-      album.photos.splice(album.photos.indexOf(photo), 1)
-      album.photos.unshift(photo)
-      // The chosen cover shows from today; the daily rotation continues from it.
+    if (data.cover === true && !photo.hidden && (data.action === 'upload' || photo !== coverBefore)) {
+      // The chosen cover moves to the front (unless it already leads) and shows from today;
+      // the daily rotation continues from it.
+      if (data.action === 'upload' || visibleBefore[0] !== photo) {
+        album.photos.splice(album.photos.indexOf(photo), 1)
+        album.photos.unshift(photo)
+      }
       album.coverDay = connecticutToday()
+    } else if (data.cover === false && data.action !== 'upload' && photo === coverBefore && !photo.hidden) {
+      // "Not the cover": today's cover becomes the next photo, keeping the album's order.
+      const visible = album.photos.filter((p) => !p.hidden)
+      if (visible.length > 1) album.coverDay = daysBefore(connecticutToday(), visible.indexOf(photo) + 1)
     }
   } else reject('Unknown edit.')
   return album.key
+}
+
+function daysBefore(day, n) {
+  return new Date(Date.parse(day + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10)
 }
 
 function connecticutToday() {
