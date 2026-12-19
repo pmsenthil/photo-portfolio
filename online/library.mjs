@@ -163,6 +163,8 @@ export function applyChange(snapshot, data, image) {
       order: library.albums.length + 1,
       description: field(data.description, 800),
       photos: [],
+      // A new album starts its daily cover rotation with its first photo, from today.
+      coverDay: connecticutToday(),
     })
     return key
   }
@@ -198,6 +200,8 @@ export function applyChange(snapshot, data, image) {
       photo = image
       // Studio built the logo watermark into this photo's web copies.
       if (data.stamped === true) photo.stamped = true
+      // The first photo in an empty album is its cover that day; the rotation starts from it.
+      if (!album.photos.length) album.coverDay = connecticutToday()
       album.photos.push(photo)
     } else {
       photo = album.photos.find((p) => p.id === data.id)
@@ -212,10 +216,14 @@ export function applyChange(snapshot, data, image) {
       album.photos.splice(album.photos.indexOf(photo), 1)
       album.photos.unshift(photo)
       // The chosen cover shows from today; the daily rotation continues from it.
-      album.coverDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+      album.coverDay = connecticutToday()
     }
   } else reject('Unknown edit.')
   return album.key
+}
+
+function connecticutToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 }
 
 function invalidJpeg() {

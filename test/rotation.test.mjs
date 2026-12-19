@@ -43,3 +43,15 @@ test('Choosing a cover in Studio shows it from that day, then rotation continues
   assert.equal(coverOf(album, at('2027-02-13')), 'a')
   assert.equal(coverOf({ coverDay: 'not a date', photos: ['a', 'b'] }, at(ROTATION_START)), 'a')
 })
+
+test('A new album starts its cover rotation with its first photo on the day it is created', async () => {
+  const { applyChange } = await import('../online/library.mjs')
+  const snapshot = { library: { profile: {}, albums: [] } }
+  const key = applyChange(snapshot, { action: 'create', title: 'Sports', description: '' })
+  const album = snapshot.library.albums.find((a) => a.key === key)
+  const today = connecticutDay(new Date())
+  assert.equal(album.coverDay, today)
+  album.photos.push({ id: 'p1' }, { id: 'p2' }, { id: 'p3' })
+  assert.equal(coverOf(album, new Date()).id, 'p1')
+  assert.equal(coverOf(album, new Date(Date.now() + 86400000)).id, 'p2')
+})
