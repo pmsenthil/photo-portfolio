@@ -94,7 +94,7 @@ The online library in the Durable Object is the **authoritative** photography ca
 npm ci
 npm run check        # Astro + TypeScript
 npm run build        # static site → dist/
-npm test             # 52 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
+npm test             # 55 node:test tests (booking tests use node:sqlite): built pages, images, links, Studio logic
 npm run build:online # server renderer + Studio bundle → .online/
 ```
 
@@ -152,3 +152,4 @@ The test key works only on `127.0.0.1`. Wrangler is not in `package.json`, so `n
 - 2026-12-19 (Claude): New albums start their daily cover rotation with their first photo on the day they're created (or the day their first photo is added). Existing albums unchanged; Sports kept counting from Dec 15 until the owner picks a cover.
 - 2026-12-19 (Claude): Studio's cover tick box now follows today's rotating cover. Ticking makes a photo today's cover even if it is already first (no reorder then); unticking today's cover moves today's cover to the next photo (`coverDay` shifted, order unchanged).
 - 2026-12-19 (Claude): The email address is no longer shown as text anywhere. A Gmail logo (mailto link, first in `Social.astro`, shown whenever `profile.email` is set) replaces it in the footer, phone menu and Contact page; the Contact copy button was removed; the Book page says "email me" as a link. Contact meta description no longer includes the address. The address stays in the mailto links and JSON-LD.
+- 2026-12-19 (Claude): Text message and WhatsApp logos. Studio → Edit profile has "Mobile number for text messages" (`profile.sms`) and "WhatsApp number" (`profile.whatsapp`), tidied by `phoneNumber()` in `online/library.mjs` to +<digits> (10 digits = US +1). `Social.astro` shows them after Gmail as `sms:` and `https://wa.me/<digits>` links (WhatsApp outline from Simple Icons, CC0; the text bubble is a generic drawing). Hidden when empty. Contact sentence lists the ways that are set. Phone logo row spacing tightened under 520px.

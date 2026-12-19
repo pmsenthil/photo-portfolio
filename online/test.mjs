@@ -154,7 +154,13 @@ await save({
   facebook: 'facebook.com/test.page',
   instagram: '@test_photos',
   youtube: '@test_channel',
+  sms: '(860) 555-0123',
+  whatsapp: '+91 98765 43210',
 })
+assert.equal(state.library.profile.sms, '+18605550123')
+assert.match(await preview('/contact/'), /href="sms:\+18605550123"[^>]*aria-label="Text message"/)
+assert.match(await preview('/contact/'), /href="https:\/\/wa\.me\/919876543210"[^>]*aria-label="WhatsApp"/)
+await save({ action: 'profile', email: 'example@example.com', bio: 'Test only.', tagline: 'Testing', sms: 'call me' }, 400)
 assert.equal(state.library.profile.instagram, 'https://www.instagram.com/test_photos/')
 assert.match(await preview('/about/'), /Test only\./)
 assert.match(await preview('/contact/'), /href="https:\/\/www\.facebook\.com\/test\.page"[^>]*aria-label="Facebook"/)

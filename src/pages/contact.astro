@@ -6,6 +6,13 @@ import Social from '../components/Social.astro'
 import { exhibition } from '../lib/photos'
 import { serviceArea } from '../site.config'
 const { profile, photos } = exhibition(Astro.locals)
+// "email", "email or text", "email, text or WhatsApp", depending on what is set in Studio.
+const ways = ['email']
+const numbers = profile as { sms?: string; whatsapp?: string }
+if (numbers.sms) ways.push('text')
+if (numbers.whatsapp) ways.push('WhatsApp')
+const ask = ways.length > 1 ? 'contact ' : 'email '
+const by = ways.length > 1 ? ' by ' + ways.slice(0, -1).join(', ') + ' or ' + ways.at(-1) : ''
 ---
 
 <BaseLayout title="Contact" description={'Contact ' + profile.name + ' for bookings, inquiries and permission to use a photograph.'}>
@@ -13,7 +20,7 @@ const { profile, photos } = exhibition(Astro.locals)
     <div>
       <p class="eyebrow">Contact</p>
       <h1>Get in <em>touch.</em></h1>
-      <p>For inquiries and permission to use a photograph, email {profile.name} using the Gmail logo below.</p>
+      <p>For inquiries and permission to use a photograph, {ask + profile.name + by} using the logos below.</p>
       <p class="area"><Icon name="pin" size={20} /> {serviceArea.long}</p>
       <div class="contact-actions">
         <a class="book-button blue" href="/book/">Book a session</a>

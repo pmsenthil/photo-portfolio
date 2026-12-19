@@ -29,6 +29,24 @@ const networks = {
   instagram: { label: 'Instagram', hosts: ['instagram.com'], home: 'https://www.instagram.com/' },
   youtube: { label: 'YouTube', hosts: ['youtube.com'], home: 'https://www.youtube.com/@' },
 }
+// Phone numbers for the Text message and WhatsApp logos. Accepts spaces, dashes, dots and
+// brackets; a 10-digit number is treated as a US number. Stored as +<digits> only.
+export function phoneNumber(value, label) {
+  const v = field(value, 40)
+  if (!v) return ''
+  if (!/^\+?[\d\s().-]+$/.test(v)) reject('Check the ' + label + '. Use digits only, for example 860 555 0123.')
+  let digits = v.replace(/\D/g, '')
+  if (!v.startsWith('+')) {
+    if (digits.length === 10) digits = '1' + digits
+    else if (!(digits.length === 11 && digits.startsWith('1')))
+      reject('Check the ' + label + '. For a number outside the US, start with + and the country code.')
+  }
+  if (digits.length < 8 || digits.length > 15 || digits.startsWith('0'))
+    reject('Check the ' + label + '. It looks too short or too long.')
+  return '+' + digits
+}
+const phones = { sms: 'text message number', whatsapp: 'WhatsApp number' }
+
 export function socialLink(network, value) {
   const { label, hosts, home } = networks[network]
   let v = field(value, 200)
@@ -146,6 +164,11 @@ export function applyChange(snapshot, data, image) {
       const link = socialLink(network, data[network])
       if (link) library.profile[network] = link
       else delete library.profile[network]
+    }
+    for (const [key, label] of Object.entries(phones)) {
+      const number = phoneNumber(data[key], label)
+      if (number) library.profile[key] = number
+      else delete library.profile[key]
     }
     return
   }

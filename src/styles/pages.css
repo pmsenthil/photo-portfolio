@@ -136,6 +136,14 @@ html.still .cover-frame {
 .follow {
   margin: 0;
   gap: 22px;
+  flex-wrap: wrap;
+}
+/* Six logos fit one row on phones with tighter spacing. */
+@media (max-width: 520px) {
+  .follow {
+    gap: 4px;
+    margin-inline: -11px;
+  }
 }
 .book-button.blue {
   border-color: #6cb2f0;

@@ -58,3 +58,15 @@ test('Edit profile saves, changes and clears social links without touching other
   assert.ok(!('instagram' in snapshot.library.profile))
   assert.throws(() => applyChange(snapshot, { ...base, instagram: 'https://example.com/x' }))
 })
+
+test('Text message and WhatsApp numbers are tidied, US numbers get +1, and bad input is refused', async () => {
+  const { phoneNumber } = await import('../online/library.mjs')
+  const n = (v) => phoneNumber(v, 'number')
+  assert.equal(n(''), '')
+  assert.equal(n('(860) 555-0123'), '+18605550123')
+  assert.equal(n('860.555.0123'), '+18605550123')
+  assert.equal(n('1 860 555 0123'), '+18605550123')
+  assert.equal(n('+91 98765 43210'), '+919876543210')
+  for (const bad of ['555-0123', '123 4567 89', 'call me', '+0123456789', 'javascript:alert(1)', '+1234567890123456'])
+    assert.throws(() => n(bad), { status: 400 })
+})
